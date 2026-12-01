@@ -2672,7 +2672,7 @@
     };
 
     /* ==========================================================================
-       9. INTEGRATED REDDIT CLIENT + MULTI-ROUTE FALLBACK + FLOATING SAVE
+       9. INTEGRATED REDDIT CLIENT + SAFE FALLBACK + FLOATING SAVE
        ========================================================================== */
     const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
     let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
@@ -2769,30 +2769,44 @@
       });
     }
 
+    function safeParseRedditJson(rawText) {
+      if (!rawText || typeof rawText !== "string") return null;
+      const trimmed = rawText.trim();
+      if (!trimmed.startsWith("{")) return null;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && parsed.data && Array.isArray(parsed.data.children)) {
+          return parsed;
+        }
+      } catch (_) {
+        return null;
+      }
+      return null;
+    }
+
     async function fetchRedditJsonWithFallback(targetUrl) {
+      const encoded = encodeURIComponent(targetUrl);
       const candidates = [
         targetUrl,
-        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+        `https://corsproxy.io/?${encoded}`,
+        `https://api.allorigins.win/raw?url=${encoded}`
       ];
 
-      let lastErr = null;
       for (const candidate of candidates) {
         try {
-          const resp = await fetch(candidate, { headers: { "Accept": "application/json" } });
-          if (!resp.ok) {
-            lastErr = new Error(`HTTP ${resp.status}`);
-            continue;
-          }
-          const data = await resp.json();
-          if (data && data.data && Array.isArray(data.data.children)) {
-            return data;
-          }
-        } catch (err) {
-          lastErr = err;
+          const resp = await fetch(candidate, {
+            method: "GET",
+            headers: { "Accept": "application/json" }
+          });
+          if (!resp.ok) continue;
+          const text = await resp.text();
+          const data = safeParseRedditJson(text);
+          if (data) return data;
+        } catch (_) {
+          // Essaie le candidat suivant
         }
       }
-      throw lastErr || new Error("Toutes les routes Reddit ont échoué");
+      throw new Error("Accès Reddit bloqué ou indisponible");
     }
 
     async function loadRedditFeed(reset = false) {
@@ -2809,23 +2823,40 @@
       moreBtn.style.display = "none";
 
       try {
-        let url = "";
+        let posts = [];
         if (currentRedditMode === "feed") {
-          const multi = savedSubreddits.length > 0 ? savedSubreddits.join("+") : "popular";
-          url = `https://www.reddit.com/r/${multi}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+          const subs = savedSubreddits.length > 0 ? savedSubreddits : ["wallpaper"];
+          const combined = [];
+          for (const sub of subs) {
+            const subUrl = `https://www.reddit.com/r/${encodeURIComponent(sub)}/hot.json?limit=15&raw_json=1`;
+            try {
+              const json = await fetchRedditJsonWithFallback(subUrl);
+              combined.push(...(json.data?.children || []));
+            } catch (_) {
+              // Ignore un subreddit qui échoue isolément
+            }
+          }
+          if (combined.length === 0) {
+            throw new Error("Reddit bloque les requêtes depuis ce navigateur");
+          }
+          posts = combined;
+          redditAfterToken = null;
         } else if (currentRedditMode === "single") {
-          url = `https://www.reddit.com/r/${encodeURIComponent(currentRedditTarget)}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+          const url = `https://www.reddit.com/r/${encodeURIComponent(currentRedditTarget)}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${encodeURIComponent(redditAfterToken)}` : ""}`;
+          const json = await fetchRedditJsonWithFallback(url);
+          redditAfterToken = json.data?.after || null;
+          posts = json.data?.children || [];
         } else {
-          url = `https://www.reddit.com/search.json?q=${encodeURIComponent(currentRedditTarget)}&limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+          const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(currentRedditTarget)}&limit=25&raw_json=1${redditAfterToken ? `&after=${encodeURIComponent(redditAfterToken)}` : ""}`;
+          const json = await fetchRedditJsonWithFallback(url);
+          redditAfterToken = json.data?.after || null;
+          posts = json.data?.children || [];
         }
-
-        const json = await fetchRedditJsonWithFallback(url);
-        redditAfterToken = json.data?.after || null;
-        const posts = json.data?.children || [];
 
         let renderedCount = 0;
         for (const child of posts) {
-          const p = child.data;
+          const p = child && child.data ? child.data : null;
+          if (!p) continue;
           const mediaInfo = extractRedditMedia(p);
           if (!mediaInfo) continue;
           renderedCount++;
@@ -2833,13 +2864,13 @@
           const card = document.createElement("div");
           card.className = "reddit-card";
 
-          const isSub = savedSubreddits.some(s => s.toLowerCase() === p.subreddit.toLowerCase());
+          const isSub = savedSubreddits.some(s => s.toLowerCase() === String(p.subreddit || "").toLowerCase());
           card.innerHTML = `
             <div class="reddit-card-header">
-              <span class="reddit-sub-name">r/${escapeHtml(p.subreddit)}</span>
-              <button class="text-btn" style="font-size:12px;" data-quick-sub="${escapeHtml(p.subreddit)}">${isSub ? "✓ Suivi" : "+ Suivre"}</button>
+              <span class="reddit-sub-name">r/${escapeHtml(p.subreddit || "")}</span>
+              <button class="text-btn" style="font-size:12px;" data-quick-sub="${escapeHtml(p.subreddit || "")}">${isSub ? "✓ Suivi" : "+ Suivre"}</button>
             </div>
-            <div class="reddit-title">${escapeHtml(p.title)}</div>
+            <div class="reddit-title">${escapeHtml(p.title || "")}</div>
             <div class="reddit-media-box">
               ${mediaInfo.isVideo
                 ? `<video src="${mediaInfo.url}" controls loop muted playsinline preload="metadata"></video>`
@@ -2857,7 +2888,7 @@
 
           card.querySelector("[data-quick-sub]").onclick = (e) => {
             const subName = e.target.dataset.quickSub;
-            if (!savedSubreddits.some(s => s.toLowerCase() === subName.toLowerCase())) {
+            if (subName && !savedSubreddits.some(s => s.toLowerCase() === subName.toLowerCase())) {
               savedSubreddits.push(subName);
               saveSubredditsList();
               e.target.textContent = "✓ Suivi";
@@ -2877,7 +2908,7 @@
         }
         if (redditAfterToken) moreBtn.style.display = "block";
       } catch (err) {
-        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (${escapeHtml(err.message || "réseau")}).</div>`;
+        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (${escapeHtml(err && err.message ? err.message : "réseau")}).</div>`;
       } finally {
         loader.style.display = "none";
       }
