@@ -2672,8 +2672,9 @@
     };
 
     /* ==========================================================================
-       9. INTEGRATED REDDIT CLIENT + SAFE FALLBACK + FLOATING SAVE
+       9. INTEGRATED REDDIT CLIENT + CLOUDFLARE WORKER + FLOATING SAVE
        ========================================================================== */
+    const REDDIT_WORKER_URL = "https://bitter-haze-c185.falkes74.workers.dev";
     const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
     let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
     let currentRedditMode = "feed";
@@ -2785,28 +2786,23 @@
     }
 
     async function fetchRedditJsonWithFallback(targetUrl) {
-      const encoded = encodeURIComponent(targetUrl);
-      const candidates = [
-        targetUrl,
-        `https://corsproxy.io/?${encoded}`,
-        `https://api.allorigins.win/raw?url=${encoded}`
-      ];
+      const workerBase = REDDIT_WORKER_URL.replace(/\/+$/, "");
+      const workerEndpoint = `${workerBase}/?url=${encodeURIComponent(targetUrl)}`;
+      const resp = await fetch(workerEndpoint, {
+        method: "GET",
+        headers: { "Accept": "application/json" }
+      });
 
-      for (const candidate of candidates) {
-        try {
-          const resp = await fetch(candidate, {
-            method: "GET",
-            headers: { "Accept": "application/json" }
-          });
-          if (!resp.ok) continue;
-          const text = await resp.text();
-          const data = safeParseRedditJson(text);
-          if (data) return data;
-        } catch (_) {
-          // Essaie le candidat suivant
-        }
+      const text = await resp.text();
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
       }
-      throw new Error("Accès Reddit bloqué ou indisponible");
+
+      const data = safeParseRedditJson(text);
+      if (!data) {
+        throw new Error("Réponse Reddit inattendue");
+      }
+      return data;
     }
 
     async function loadRedditFeed(reset = false) {
@@ -2837,7 +2833,7 @@
             }
           }
           if (combined.length === 0) {
-            throw new Error("Reddit bloque les requêtes depuis ce navigateur");
+            throw new Error("Accès Reddit bloqué ou indisponible");
           }
           posts = combined;
           redditAfterToken = null;
