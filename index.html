@@ -1145,7 +1145,19 @@
         </div>
       </div>
 
-      <!-- TAB 2: APPS HTML -->
+      <!-- TAB 2: REDDIT OVERLAY -->
+      <div class="view-page" id="view-reddit">
+        <div style="background:var(--bg-secondary);border:1px solid var(--glass-border);border-radius:18px;padding:22px 18px;text-align:center;margin-top:12px;">
+          <div style="font-size:22px;font-weight:700;color:#ff4500;margin-bottom:8px;">Reddit</div>
+          <p style="font-size:14px;color:var(--text-secondary);line-height:1.45;margin-bottom:18px;">
+            Ouvrez Reddit par-dessus l'application, puis importez ici la photo ou vidéo enregistrée pour choisir le dossier où la sauvegarder.
+          </p>
+          <button class="primary-btn" id="btn-open-reddit-overlay" style="background:#ff4500;margin-top:0;">Ouvrir Reddit</button>
+          <button class="primary-btn" id="btn-save-reddit-media" style="background:#0a84ff;margin-top:10px;">Enregistrer un média Reddit dans un dossier</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: APPS HTML -->
       <div class="view-page" id="view-html">
         <div class="html-list" id="html-list"></div>
         <div class="empty-state" id="html-empty" style="display:none;">
@@ -1154,7 +1166,7 @@
         <input type="file" id="html-file-input" accept=".html,.htm,text/html" multiple style="display:none;" />
       </div>
 
-      <!-- TAB 3: SETTINGS -->
+      <!-- TAB 4: SETTINGS -->
       <div class="view-page" id="view-settings">
         <div class="settings-group-title">Sécurité</div>
         <div class="settings-group">
@@ -1261,6 +1273,15 @@
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
         </svg>
         <span>Dossiers</span>
+      </button>
+      <button class="tab-item" data-tab="reddit">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+          <line x1="9" y1="9" x2="9.01" y2="9"></line>
+          <line x1="15" y1="9" x2="15.01" y2="9"></line>
+        </svg>
+        <span>Reddit</span>
       </button>
       <button class="tab-item" data-tab="html">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1755,6 +1776,10 @@
           </button>`;
         document.getElementById("btn-open-slideshow").onclick = openSlideshowSetup;
         document.getElementById("btn-new-folder").onclick = promptCreateFolder;
+      } else if (activeTab === "reddit") {
+        headerTitle.textContent = "Reddit";
+        headerLeft.innerHTML = "";
+        headerRight.innerHTML = "";
       } else if (activeTab === "html") {
         headerTitle.textContent = "Apps HTML";
         headerLeft.innerHTML = "";
@@ -1771,7 +1796,74 @@
     }
 
     /* ==========================================================================
-       6. FOLDERS & MEDIA MANAGEMENT
+       6. REDDIT OVERLAY & MEDIA IMPORT FLOW
+       ========================================================================== */
+    let pendingRedditSaveFolderId = null;
+
+    function openRedditOverlay() {
+      const win = window.open("https://www.reddit.com/", "_blank", "noopener,noreferrer");
+      if (!win) {
+        window.location.href = "https://www.reddit.com/";
+      }
+    }
+
+    async function startRedditMediaSaveFlow() {
+      const folders = await dbGetAll("folders");
+      if (folders.length === 0) {
+        showToast("Créez d'abord un dossier dans Dossiers");
+        return;
+      }
+
+      let html = `<div class="sheet-title">Enregistrer dans quel dossier ?</div>`;
+      folders.forEach(f => {
+        html += `<div class="folder-pick-item" data-reddit-pick-fid="${f.id}"><span>${escapeHtml(f.name)}</span><span>›</span></div>`;
+      });
+      html += `<button class="secondary-btn" onclick="closeSheet()">Annuler</button>`;
+      openSheet(html);
+
+      document.querySelectorAll("[data-reddit-pick-fid]").forEach(el => {
+        el.onclick = () => {
+          pendingRedditSaveFolderId = el.dataset.redditPickFid;
+          closeSheet();
+          const input = document.getElementById("media-file-input");
+          const prevFolder = currentFolderId;
+          currentFolderId = pendingRedditSaveFolderId;
+          input.onchange = async (e) => {
+            const files = Array.from(e.target.files || []);
+            if (files.length && pendingRedditSaveFolderId) {
+              await ensurePersistentStorage(false);
+              showToast(`Importation de ${files.length} fichier(s)...`);
+              for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const { thumbBlob, duration } = await generateThumbnail(file, file.type);
+                await dbPut("media", {
+                  id: uid(),
+                  folderId: pendingRedditSaveFolderId,
+                  name: file.name,
+                  type: file.type,
+                  blob: file,
+                  thumbBlob,
+                  duration,
+                  createdAt: Date.now() + i
+                });
+              }
+              await renderFolders();
+              showToast("Média enregistré dans le dossier !");
+            }
+            input.value = "";
+            pendingRedditSaveFolderId = null;
+            currentFolderId = prevFolder;
+          };
+          input.click();
+        };
+      });
+    }
+
+    document.getElementById("btn-open-reddit-overlay").onclick = openRedditOverlay;
+    document.getElementById("btn-save-reddit-media").onclick = startRedditMediaSaveFlow;
+
+    /* ==========================================================================
+       7. FOLDERS & MEDIA MANAGEMENT
        ========================================================================== */
     let foldersCache = [];
     let currentFolderId = null;
@@ -2177,7 +2269,7 @@
     }
 
     /* ==========================================================================
-       7. FULLSCREEN MEDIA VIEWER
+       8. FULLSCREEN MEDIA VIEWER
        ========================================================================== */
     const mediaViewer = document.getElementById("media-viewer");
     const viewerImg = document.getElementById("viewer-img");
@@ -2399,7 +2491,7 @@
     };
 
     /* ==========================================================================
-       8. RANDOM MULTI-FOLDER SLIDESHOW
+       9. RANDOM MULTI-FOLDER SLIDESHOW
        ========================================================================== */
     let slideshowQueue = [];
     let slideshowIdx = 0;
@@ -2583,7 +2675,7 @@
     };
 
     /* ==========================================================================
-       9. DEDICATED HTML APPS SECTION (UNCHANGED)
+       10. DEDICATED HTML APPS SECTION (UNCHANGED)
        ========================================================================== */
     let currentHtmlBlobUrl = null;
 
@@ -2686,7 +2778,7 @@
     };
 
     /* ==========================================================================
-       10. SETTINGS: CHANGE PIN, STORAGE QUOTA, ZIP EXPORT & ZIP IMPORT
+       11. SETTINGS: CHANGE PIN, STORAGE QUOTA, ZIP EXPORT & ZIP IMPORT
        ========================================================================== */
     document.getElementById("btn-change-pin").onclick = () => {
       lockApp("verify_old", "Entrez votre code actuel");
@@ -2845,7 +2937,7 @@
     });
 
     /* ==========================================================================
-       11. MODAL SHEET HELPER & INIT
+       12. MODAL SHEET HELPER & INIT
        ========================================================================== */
     const modalBackdrop = document.getElementById("modal-backdrop");
     const sheetBox = document.getElementById("sheet-box");
