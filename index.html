@@ -242,7 +242,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      min-width: 72px;
+      min-width: 84px;
     }
 
     .header-right {
@@ -257,7 +257,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 190px;
+      max-width: 175px;
     }
 
     .icon-btn {
@@ -290,6 +290,7 @@
       align-items: center;
       gap: 4px;
       padding: 4px 2px;
+      white-space: nowrap;
     }
 
     .text-btn:active {
@@ -419,6 +420,45 @@
       transform: translateX(0);
     }
 
+    .import-progress-banner {
+      display: none;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 10px 16px;
+      flex-shrink: 0;
+      z-index: 40;
+    }
+
+    .import-progress-banner.active {
+      display: block;
+    }
+
+    .import-progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .import-progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .import-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width 0.12s linear;
+    }
+
     .media-grid-scroll {
       flex: 1;
       overflow-y: auto;
@@ -482,6 +522,8 @@
       justify-content: center;
       color: #fff;
       pointer-events: none;
+      font-size: 12px;
+      font-weight: 700;
     }
 
     .selection-mode .select-check {
@@ -510,7 +552,7 @@
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border-top: 0.5px solid var(--glass-border);
-      padding: 12px 20px calc(var(--safe-bottom) + 10px);
+      padding: 12px 14px calc(var(--safe-bottom) + 10px);
       display: none;
       justify-content: space-around;
       align-items: center;
@@ -532,6 +574,10 @@
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
+    }
+
+    .sel-action-btn.success {
+      color: var(--success);
     }
 
     .sel-action-btn.danger {
@@ -1303,7 +1349,7 @@
   <!-- ================= FOLDER DETAIL VIEW ================= -->
   <div id="folder-detail-view">
     <header class="app-header">
-      <div class="header-left">
+      <div class="header-left" id="detail-header-left">
         <button class="text-btn" id="btn-back-folders">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
             <polyline points="15 18 9 12 15 6"></polyline>
@@ -1322,6 +1368,16 @@
       </div>
     </header>
 
+    <div class="import-progress-banner" id="import-progress-banner">
+      <div class="import-progress-top">
+        <span id="import-progress-text">Importation... 0 / 0</span>
+        <span id="import-progress-pct">0%</span>
+      </div>
+      <div class="import-progress-track">
+        <div class="import-progress-fill" id="import-progress-fill"></div>
+      </div>
+    </div>
+
     <div class="media-grid-scroll" id="media-grid-scroll">
       <div class="media-grid" id="media-grid"></div>
       <div class="empty-state" id="media-empty" style="display:none;">
@@ -1332,6 +1388,14 @@
     <input type="file" id="media-file-input" accept="image/*,video/*" multiple style="display:none;" />
 
     <div class="selection-bar" id="selection-bar">
+      <button class="sel-action-btn success" id="sel-save-phone">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Enregistrer</span>
+      </button>
       <button class="sel-action-btn" id="sel-move">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
@@ -1545,10 +1609,14 @@
     }
 
     /* ==========================================================================
-       3. UTILITIES, FORMATTING & THUMBNAILS
+       3. UTILITIES, FORMATTING & SAFE THUMBNAILS
        ========================================================================== */
     function uid() {
       return Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
     }
 
     let toastTimer = null;
@@ -1579,23 +1647,41 @@
 
     function generateThumbnail(blob, type) {
       return new Promise((resolve) => {
+        let settled = false;
+        const finish = (res) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guard);
+          resolve(res);
+        };
+
+        const guard = setTimeout(() => {
+          finish({ thumbBlob: type.startsWith("image/") ? blob : null, duration: 0 });
+        }, 2200);
+
         const url = URL.createObjectURL(blob);
+
         if (type.startsWith("image/")) {
           const img = new Image();
           img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const size = 400;
-            const scale = Math.min(size / img.width, size / img.height, 1);
-            canvas.width = Math.max(1, Math.round(img.width * scale));
-            canvas.height = Math.max(1, Math.round(img.height * scale));
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            URL.revokeObjectURL(url);
-            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: 0 }), "image/jpeg", 0.8);
+            try {
+              const canvas = document.createElement("canvas");
+              const size = 320;
+              const scale = Math.min(size / img.width, size / img.height, 1);
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              URL.revokeObjectURL(url);
+              canvas.toBlob((thumbBlob) => finish({ thumbBlob: thumbBlob || blob, duration: 0 }), "image/jpeg", 0.78);
+            } catch {
+              URL.revokeObjectURL(url);
+              finish({ thumbBlob: blob, duration: 0 });
+            }
           };
           img.onerror = () => {
             URL.revokeObjectURL(url);
-            resolve({ thumbBlob: blob, duration: 0 });
+            finish({ thumbBlob: blob, duration: 0 });
           };
           img.src = url;
         } else {
@@ -1604,23 +1690,33 @@
           video.muted = true;
           video.playsInline = true;
           video.onloadeddata = () => {
-            video.currentTime = Math.min(0.2, (video.duration || 1) / 2);
+            try {
+              video.currentTime = Math.min(0.15, (video.duration || 1) / 3);
+            } catch {
+              URL.revokeObjectURL(url);
+              finish({ thumbBlob: null, duration: video.duration || 0 });
+            }
           };
           video.onseeked = () => {
-            const canvas = document.createElement("canvas");
-            const size = 400;
-            const scale = Math.min(size / (video.videoWidth || 400), size / (video.videoHeight || 400), 1);
-            canvas.width = Math.max(1, Math.round((video.videoWidth || 400) * scale));
-            canvas.height = Math.max(1, Math.round((video.videoHeight || 400) * scale));
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const dur = video.duration || 0;
-            URL.revokeObjectURL(url);
-            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: dur }), "image/jpeg", 0.78);
+            try {
+              const canvas = document.createElement("canvas");
+              const size = 320;
+              const scale = Math.min(size / (video.videoWidth || 320), size / (video.videoHeight || 320), 1);
+              canvas.width = Math.max(1, Math.round((video.videoWidth || 320) * scale));
+              canvas.height = Math.max(1, Math.round((video.videoHeight || 320) * scale));
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const dur = video.duration || 0;
+              URL.revokeObjectURL(url);
+              canvas.toBlob((thumbBlob) => finish({ thumbBlob, duration: dur }), "image/jpeg", 0.75);
+            } catch {
+              URL.revokeObjectURL(url);
+              finish({ thumbBlob: null, duration: video.duration || 0 });
+            }
           };
           video.onerror = () => {
             URL.revokeObjectURL(url);
-            resolve({ thumbBlob: null, duration: 0 });
+            finish({ thumbBlob: null, duration: 0 });
           };
           video.src = url;
         }
@@ -1831,22 +1927,7 @@
           input.onchange = async (e) => {
             const files = Array.from(e.target.files || []);
             if (files.length && pendingRedditSaveFolderId) {
-              await ensurePersistentStorage(false);
-              showToast(`Importation de ${files.length} fichier(s)...`);
-              for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-                const { thumbBlob, duration } = await generateThumbnail(file, file.type);
-                await dbPut("media", {
-                  id: uid(),
-                  folderId: pendingRedditSaveFolderId,
-                  name: file.name,
-                  type: file.type,
-                  blob: file,
-                  thumbBlob,
-                  duration,
-                  createdAt: Date.now() + i
-                });
-              }
+              await importFilesIntoFolder(files, pendingRedditSaveFolderId, false);
               await renderFolders();
               showToast("Média enregistré dans le dossier !");
             }
@@ -1863,7 +1944,7 @@
     document.getElementById("btn-save-reddit-media").onclick = startRedditMediaSaveFlow;
 
     /* ==========================================================================
-       7. FOLDERS & MEDIA MANAGEMENT
+       7. FOLDERS & LIVE BATCH MEDIA IMPORT (1000+ FILES)
        ========================================================================== */
     let foldersCache = [];
     let currentFolderId = null;
@@ -2007,14 +2088,16 @@
       };
     }
 
-    /* ================= FOLDER DETAIL & SELECTION MODE ================= */
+    /* ================= FOLDER DETAIL, SELECT ALL & SAVE TO PHONE ================= */
     const folderDetailView = document.getElementById("folder-detail-view");
+    const detailHeaderLeft = document.getElementById("detail-header-left");
+    const detailHeaderRight = document.getElementById("detail-header-right");
     let isSelectionMode = false;
     let selectedMediaIds = new Set();
 
     async function openFolderDetail(folderId) {
       currentFolderId = folderId;
-      exitSelectionMode();
+      exitSelectionMode(false);
       const folder = foldersCache.find(f => f.id === folderId);
       document.getElementById("detail-folder-title").textContent = folder ? folder.name : "Dossier";
       folderDetailView.classList.add("open");
@@ -2022,7 +2105,7 @@
     }
 
     function closeFolderDetail() {
-      exitSelectionMode();
+      exitSelectionMode(false);
       folderDetailView.classList.remove("open");
       currentFolderId = null;
       renderFolders();
@@ -2069,6 +2152,77 @@
       }
     });
 
+    function createThumbElement(item, index) {
+      const cell = document.createElement("div");
+      cell.className = "media-thumb";
+      cell.dataset.mediaId = item.id;
+      if (selectedMediaIds.has(item.id)) cell.classList.add("selected");
+
+      const thumbUrl = URL.createObjectURL(item.thumbBlob || item.blob);
+      activeObjectUrls.push(thumbUrl);
+
+      const isVideo = item.type.startsWith("video/");
+      cell.innerHTML = `
+        <img src="${thumbUrl}" loading="lazy" decoding="async" alt="" />
+        ${isVideo ? `<div class="video-badge">▶ ${formatDuration(item.duration)}</div>` : ""}
+        <div class="select-check">${selectedMediaIds.has(item.id) ? "✓" : ""}</div>
+      `;
+
+      let pressTimer = null;
+      let startX = 0;
+      let startY = 0;
+      let moved = false;
+      let longPressed = false;
+
+      cell.addEventListener("touchstart", (e) => {
+        const t = e.touches[0];
+        startX = t.clientX;
+        startY = t.clientY;
+        moved = false;
+        longPressed = false;
+
+        pressTimer = setTimeout(() => {
+          if (!moved) {
+            longPressed = true;
+            if (navigator.vibrate) navigator.vibrate(25);
+            enterSelectionMode(item.id);
+          }
+        }, 650);
+      }, { passive: true });
+
+      cell.addEventListener("touchmove", (e) => {
+        const t = e.touches[0];
+        if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
+          moved = true;
+          clearTimeout(pressTimer);
+        }
+      }, { passive: true });
+
+      cell.addEventListener("touchend", (e) => {
+        clearTimeout(pressTimer);
+        if (moved || longPressed) return;
+        e.preventDefault();
+        if (isSelectionMode) {
+          toggleMediaSelection(item.id, cell);
+        } else {
+          const idx = currentFolderMedia.findIndex(m => m.id === item.id);
+          openViewer(idx >= 0 ? idx : index);
+        }
+      });
+
+      cell.addEventListener("click", (e) => {
+        if (e.detail === 0) return;
+        if (isSelectionMode) {
+          toggleMediaSelection(item.id, cell);
+        } else {
+          const idx = currentFolderMedia.findIndex(m => m.id === item.id);
+          openViewer(idx >= 0 ? idx : index);
+        }
+      });
+
+      return cell;
+    }
+
     async function renderFolderMedia() {
       revokeActiveUrls();
       currentFolderMedia = await dbGetMediaByFolder(currentFolderId);
@@ -2084,109 +2238,155 @@
       }
       empty.style.display = "none";
 
+      const frag = document.createDocumentFragment();
       currentFolderMedia.forEach((item, index) => {
-        const cell = document.createElement("div");
-        cell.className = "media-thumb";
-        if (selectedMediaIds.has(item.id)) cell.classList.add("selected");
-
-        const thumbUrl = URL.createObjectURL(item.thumbBlob || item.blob);
-        activeObjectUrls.push(thumbUrl);
-
-        const isVideo = item.type.startsWith("video/");
-        cell.innerHTML = `
-          <img src="${thumbUrl}" loading="lazy" decoding="async" alt="" />
-          ${isVideo ? `<div class="video-badge">▶ ${formatDuration(item.duration)}</div>` : ""}
-          <div class="select-check">✓</div>
-        `;
-
-        let pressTimer = null;
-        let startX = 0;
-        let startY = 0;
-        let moved = false;
-        let longPressed = false;
-
-        cell.addEventListener("touchstart", (e) => {
-          const t = e.touches[0];
-          startX = t.clientX;
-          startY = t.clientY;
-          moved = false;
-          longPressed = false;
-
-          pressTimer = setTimeout(() => {
-            if (!moved) {
-              longPressed = true;
-              if (navigator.vibrate) navigator.vibrate(25);
-              enterSelectionMode(item.id);
-            }
-          }, 650);
-        }, { passive: true });
-
-        cell.addEventListener("touchmove", (e) => {
-          const t = e.touches[0];
-          if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
-            moved = true;
-            clearTimeout(pressTimer);
-          }
-        }, { passive: true });
-
-        cell.addEventListener("touchend", (e) => {
-          clearTimeout(pressTimer);
-          if (moved || longPressed) return;
-          e.preventDefault();
-          if (isSelectionMode) {
-            toggleMediaSelection(item.id, cell);
-          } else {
-            openViewer(index);
-          }
-        });
-
-        cell.addEventListener("click", (e) => {
-          if (e.detail === 0) return;
-          if (isSelectionMode) {
-            toggleMediaSelection(item.id, cell);
-          } else {
-            openViewer(index);
-          }
-        });
-
-        grid.appendChild(cell);
+        frag.appendChild(createThumbElement(item, index));
       });
+      grid.appendChild(frag);
+      syncSelectAllButtonLabel();
+    }
+
+    function syncSelectAllButtonLabel() {
+      const btn = document.getElementById("btn-toggle-select-all");
+      if (!btn) return;
+      const allSelected = currentFolderMedia.length > 0 && selectedMediaIds.size === currentFolderMedia.length;
+      btn.textContent = allSelected ? "Tout désél." : "Tout sélect.";
     }
 
     function enterSelectionMode(firstId) {
       isSelectionMode = true;
       selectedMediaIds.clear();
       if (firstId) selectedMediaIds.add(firstId);
+
       document.getElementById("media-grid").classList.add("selection-mode");
       document.getElementById("selection-bar").classList.add("visible");
-      document.getElementById("detail-header-right").innerHTML = `
+
+      detailHeaderLeft.innerHTML = `
+        <button class="text-btn" id="btn-toggle-select-all">Tout sélect.</button>
+      `;
+      detailHeaderRight.innerHTML = `
         <button class="text-btn" id="btn-cancel-selection">Annuler</button>
       `;
-      document.getElementById("btn-cancel-selection").onclick = exitSelectionMode;
+
+      document.getElementById("btn-toggle-select-all").onclick = () => {
+        if (selectedMediaIds.size === currentFolderMedia.length) {
+          selectedMediaIds.clear();
+        } else {
+          selectedMediaIds = new Set(currentFolderMedia.map(m => m.id));
+        }
+        document.querySelectorAll("#media-grid .media-thumb").forEach(cell => {
+          const mid = cell.dataset.mediaId;
+          const isSel = selectedMediaIds.has(mid);
+          cell.classList.toggle("selected", isSel);
+          const chk = cell.querySelector(".select-check");
+          if (chk) chk.textContent = isSel ? "✓" : "";
+        });
+        syncSelectAllButtonLabel();
+      };
+
+      document.getElementById("btn-cancel-selection").onclick = () => exitSelectionMode(true);
       renderFolderMedia();
     }
 
-    function exitSelectionMode() {
+    function exitSelectionMode(shouldRender = true) {
       isSelectionMode = false;
       selectedMediaIds.clear();
       document.getElementById("media-grid").classList.remove("selection-mode");
       document.getElementById("selection-bar").classList.remove("visible");
-      document.getElementById("detail-header-right").innerHTML = `
+
+      detailHeaderLeft.innerHTML = `
+        <button class="text-btn" id="btn-back-folders">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>Retour</span>
+        </button>
+      `;
+      detailHeaderRight.innerHTML = `
         <button class="icon-btn" id="btn-import-media" title="Importer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         </button>
       `;
+
+      document.getElementById("btn-back-folders").onclick = closeFolderDetail;
       document.getElementById("btn-import-media").onclick = () => document.getElementById("media-file-input").click();
-      if (currentFolderId) renderFolderMedia();
+
+      if (shouldRender && currentFolderId) renderFolderMedia();
     }
 
     function toggleMediaSelection(id, cellEl) {
+      const chk = cellEl.querySelector(".select-check");
       if (selectedMediaIds.has(id)) {
         selectedMediaIds.delete(id);
         cellEl.classList.remove("selected");
+        if (chk) chk.textContent = "";
       } else {
         selectedMediaIds.add(id);
         cellEl.classList.add("selected");
+        if (chk) chk.textContent = "✓";
+      }
+      syncSelectAllButtonLabel();
+    }
+
+    async function importFilesIntoFolder(files, targetFolderId, updateGridLive = true) {
+      await ensurePersistentStorage(false);
+
+      const banner = document.getElementById("import-progress-banner");
+      const progText = document.getElementById("import-progress-text");
+      const progPct = document.getElementById("import-progress-pct");
+      const progFill = document.getElementById("import-progress-fill");
+      const grid = document.getElementById("media-grid");
+      const empty = document.getElementById("media-empty");
+
+      const total = files.length;
+      if (updateGridLive) {
+        banner.classList.add("active");
+        empty.style.display = "none";
+      }
+
+      for (let i = 0; i < total; i++) {
+        const file = files[i];
+        const doneCount = i + 1;
+        const pct = Math.round((doneCount / total) * 100);
+
+        if (updateGridLive) {
+          progText.textContent = `Importation... ${doneCount} / ${total}`;
+          progPct.textContent = `${pct}%`;
+          progFill.style.width = `${pct}%`;
+        }
+
+        const mime = file.type || (/\.(mp4|mov|webm|m4v)$/i.test(file.name) ? "video/mp4" : "image/jpeg");
+        const { thumbBlob, duration } = await generateThumbnail(file, mime);
+
+        const record = {
+          id: uid(),
+          folderId: targetFolderId,
+          name: file.name || `media_${Date.now()}_${i}`,
+          type: mime,
+          blob: file,
+          thumbBlob,
+          duration,
+          createdAt: Date.now() + i
+        };
+
+        await dbPut("media", record);
+
+        if (updateGridLive && targetFolderId === currentFolderId) {
+          currentFolderMedia.push(record);
+          const idx = currentFolderMedia.length - 1;
+          grid.appendChild(createThumbElement(record, idx));
+        }
+
+        if (i % 6 === 5) {
+          await sleep(16);
+        }
+      }
+
+      if (updateGridLive) {
+        await sleep(300);
+        banner.classList.remove("active");
+        progFill.style.width = "0%";
+        showToast(`${total} média(s) importé(s)`);
       }
     }
 
@@ -2194,29 +2394,36 @@
 
     document.getElementById("media-file-input").addEventListener("change", async (e) => {
       const files = Array.from(e.target.files || []);
-      if (!files.length || !currentFolderId) return;
-
-      await ensurePersistentStorage(false);
-      showToast(`Importation de ${files.length} fichier(s)...`);
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const { thumbBlob, duration } = await generateThumbnail(file, file.type);
-        await dbPut("media", {
-          id: uid(),
-          folderId: currentFolderId,
-          name: file.name,
-          type: file.type,
-          blob: file,
-          thumbBlob,
-          duration,
-          createdAt: Date.now() + i
-        });
-      }
       e.target.value = "";
-      await renderFolderMedia();
-      showToast("Importation terminée");
+      if (!files.length || !currentFolderId) return;
+      await importFilesIntoFolder(files, currentFolderId, true);
     });
+
+    document.getElementById("sel-save-phone").onclick = async () => {
+      if (selectedMediaIds.size === 0) return;
+      const items = currentFolderMedia.filter(m => selectedMediaIds.has(m.id));
+      showToast(`Enregistrement de ${items.length} fichier(s)...`);
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const ext = (item.type && item.type.split("/")[1]) || (item.type && item.type.startsWith("video/") ? "mp4" : "jpg");
+        const safeExt = ext.replace(/[^a-z0-9]/gi, "") || "jpg";
+        const fileName = item.name || `Vault_${i + 1}.${safeExt}`;
+        const url = URL.createObjectURL(item.blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        await sleep(220);
+      }
+
+      showToast("Enregistrement lancé sur l'appareil");
+    };
 
     document.getElementById("sel-delete").onclick = async () => {
       if (selectedMediaIds.size === 0) return;
@@ -2224,7 +2431,7 @@
         await dbDelete("media", id);
       }
       showToast(`${selectedMediaIds.size} élément(s) supprimé(s)`);
-      exitSelectionMode();
+      exitSelectionMode(true);
     };
 
     document.getElementById("sel-move").onclick = () => openTargetFolderPicker("move", Array.from(selectedMediaIds));
@@ -2258,7 +2465,7 @@
             }
           }
           closeSheet();
-          if (isSelectionMode) exitSelectionMode();
+          if (isSelectionMode) exitSelectionMode(true);
           else {
             closeViewer();
             renderFolderMedia();
@@ -2925,6 +3132,7 @@
             createdAt: Date.now() + importedCount
           });
           importedCount++;
+          if (importedCount % 8 === 0) await sleep(12);
         }
 
         renderFolders();
