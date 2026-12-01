@@ -27,7 +27,6 @@
       --accent-soft: rgba(10, 132, 255, 0.18);
       --danger: #ff453a;
       --success: #30d158;
-      --reddit: #ff4500;
       --safe-top: env(safe-area-inset-top, 47px);
       --safe-bottom: env(safe-area-inset-bottom, 34px);
       --tabbar-height: 58px;
@@ -737,143 +736,6 @@
     .story-tap-left { left: 0; }
     .story-tap-right { right: 0; }
 
-    /* ================= REDDIT CLIENT TAB ================= */
-    .reddit-controls {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .reddit-search-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .search-input {
-      flex: 1;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-    }
-
-    .search-input::placeholder {
-      color: var(--text-tertiary);
-    }
-
-    .sub-chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
-    }
-
-    .sub-chips::-webkit-scrollbar { display: none; }
-
-    .sub-chip {
-      background: var(--bg-tertiary);
-      border: 1px solid var(--glass-border);
-      color: var(--text-secondary);
-      padding: 6px 12px;
-      border-radius: 99px;
-      font-size: 13px;
-      font-weight: 500;
-      white-space: nowrap;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    .sub-chip.active {
-      background: var(--reddit);
-      border-color: var(--reddit);
-      color: #ffffff;
-    }
-
-    .reddit-feed {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .reddit-card {
-      background: var(--bg-secondary);
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      overflow: hidden;
-    }
-
-    .reddit-card-header {
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .reddit-sub-name {
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .reddit-title {
-      padding: 0 12px 10px;
-      font-size: 14px;
-      font-weight: 500;
-      line-height: 1.35;
-    }
-
-    .reddit-media-box {
-      position: relative;
-      background: #080808;
-      width: 100%;
-      max-height: 460px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .reddit-media-box img, .reddit-media-box video {
-      width: 100%;
-      max-height: 460px;
-      object-fit: contain;
-      display: block;
-    }
-
-    .reddit-save-fab {
-      position: absolute;
-      bottom: 12px;
-      right: 12px;
-      background: rgba(18, 18, 20, 0.76);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff;
-      padding: 7px 12px;
-      border-radius: 99px;
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-      z-index: 10;
-    }
-
-    .reddit-save-fab:active {
-      transform: scale(0.94);
-      background: var(--accent);
-    }
-
     /* ================= HTML APPS SECTION ================= */
     .html-list {
       display: flex;
@@ -1024,6 +886,26 @@
       align-items: center;
       justify-content: center;
       color: #fff;
+      flex-shrink: 0;
+    }
+
+    .storage-bar-wrap {
+      padding: 0 16px 14px;
+    }
+
+    .storage-bar-track {
+      height: 6px;
+      background: var(--bg-tertiary);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .storage-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width 0.3s ease;
     }
 
     /* ================= BOTTOM TAB BAR ================= */
@@ -1105,6 +987,21 @@
       margin-bottom: 16px;
     }
 
+    .search-input {
+      flex: 1;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
     .primary-btn {
       width: 100%;
       padding: 13px;
@@ -1178,20 +1075,6 @@
       font-size: 14px;
       line-height: 1.5;
     }
-
-    .spinner {
-      width: 24px;
-      height: 24px;
-      border: 2.5px solid rgba(255,255,255,0.2);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      margin: 24px auto;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
   </style>
 </head>
 <body>
@@ -1262,26 +1145,7 @@
         </div>
       </div>
 
-      <!-- TAB 2: REDDIT -->
-      <div class="view-page" id="view-reddit">
-        <div class="reddit-controls">
-          <div class="reddit-search-row">
-            <input type="text" id="reddit-search-input" class="search-input" placeholder="Subreddit (ex: wallpaper) ou recherche..." />
-            <button class="icon-btn" id="btn-reddit-go" style="width:42px;height:42px;border-radius:12px;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </button>
-          </div>
-          <div class="sub-chips" id="reddit-sub-chips"></div>
-        </div>
-        <div class="reddit-feed" id="reddit-feed"></div>
-        <div id="reddit-loader" class="spinner" style="display:none;"></div>
-        <button class="secondary-btn" id="btn-reddit-more" style="display:none;margin-top:14px;">Charger la suite</button>
-      </div>
-
-      <!-- TAB 3: APPS HTML -->
+      <!-- TAB 2: APPS HTML -->
       <div class="view-page" id="view-html">
         <div class="html-list" id="html-list"></div>
         <div class="empty-state" id="html-empty" style="display:none;">
@@ -1290,7 +1154,7 @@
         <input type="file" id="html-file-input" accept=".html,.htm,text/html" multiple style="display:none;" />
       </div>
 
-      <!-- TAB 4: SETTINGS -->
+      <!-- TAB 3: SETTINGS -->
       <div class="view-page" id="view-settings">
         <div class="settings-group-title">Sécurité</div>
         <div class="settings-group">
@@ -1357,11 +1221,35 @@
           <input type="file" id="zip-file-input" accept=".zip,application/zip" style="display:none;" />
         </div>
 
-        <div class="settings-group-title">Stockage local</div>
+        <div class="settings-group-title">Stockage local gros volume</div>
         <div class="settings-group">
           <div class="settings-row" style="cursor:default;">
             <span style="color:var(--text-secondary);">Contenu enregistré</span>
             <span id="storage-stats" style="font-weight:600;">Calcul...</span>
+          </div>
+          <div class="settings-row" style="cursor:default;">
+            <span style="color:var(--text-secondary);">Espace utilisé / Quota</span>
+            <span id="storage-quota" style="font-weight:600;">Calcul...</span>
+          </div>
+          <div class="storage-bar-wrap">
+            <div class="storage-bar-track">
+              <div class="storage-bar-fill" id="storage-bar-fill"></div>
+            </div>
+          </div>
+          <div class="settings-row" id="btn-request-persist">
+            <div class="settings-row-left">
+              <div class="settings-badge" style="background:#0a84ff;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                </svg>
+              </div>
+              <div>
+                <div>Protéger le stockage persistant</div>
+                <div id="persist-status" style="font-size:12px;color:var(--text-secondary);">Vérification...</div>
+              </div>
+            </div>
+            <span style="color:var(--text-secondary);">›</span>
           </div>
         </div>
       </div>
@@ -1373,15 +1261,6 @@
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
         </svg>
         <span>Dossiers</span>
-      </button>
-      <button class="tab-item" data-tab="reddit">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
-          <line x1="9" y1="9" x2="9.01" y2="9"></line>
-          <line x1="15" y1="9" x2="15.01" y2="9"></line>
-        </svg>
-        <span>Reddit</span>
       </button>
       <button class="tab-item" data-tab="html">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1530,7 +1409,7 @@
 
   <script>
     /* ==========================================================================
-       1. SECURITY & PIN HASHING (Calcul dynamique fiable pour le code par défaut)
+       1. SECURITY & PIN HASHING
        ========================================================================== */
     const STORAGE_PIN_KEY = "vault_pin_hash_v1";
 
@@ -1558,7 +1437,7 @@
     }
 
     /* ==========================================================================
-       2. INDEXEDDB DATABASE ENGINE
+       2. INDEXEDDB DATABASE ENGINE (LARGE STORAGE READY)
        ========================================================================== */
     const DB_NAME = "VaultProDB";
     const DB_VERSION = 1;
@@ -1625,8 +1504,27 @@
       });
     }
 
+    async function ensurePersistentStorage(notify = false) {
+      if (!navigator.storage || !navigator.storage.persist) return false;
+      try {
+        const already = await navigator.storage.persisted();
+        if (already) {
+          if (notify) showToast("Stockage persistant déjà actif");
+          return true;
+        }
+        const granted = await navigator.storage.persist();
+        if (notify) {
+          showToast(granted ? "Stockage persistant activé" : "Protection gérée par le navigateur");
+        }
+        return granted;
+      } catch {
+        if (notify) showToast("Impossible de modifier la persistance");
+        return false;
+      }
+    }
+
     /* ==========================================================================
-       3. UTILITIES & TOAST
+       3. UTILITIES, FORMATTING & THUMBNAILS
        ========================================================================== */
     function uid() {
       return Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
@@ -1648,6 +1546,16 @@
       return `${m}:${s.toString().padStart(2, "0")}`;
     }
 
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "0 Go";
+      const gb = bytes / (1024 ** 3);
+      if (gb >= 1) return `${gb.toFixed(2)} Go`;
+      const mb = bytes / (1024 ** 2);
+      if (mb >= 1) return `${mb.toFixed(1)} Mo`;
+      const kb = bytes / 1024;
+      return `${Math.round(kb)} Ko`;
+    }
+
     function generateThumbnail(blob, type) {
       return new Promise((resolve) => {
         const url = URL.createObjectURL(blob);
@@ -1662,7 +1570,7 @@
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             URL.revokeObjectURL(url);
-            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: 0 }), "image/jpeg", 0.82);
+            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: 0 }), "image/jpeg", 0.8);
           };
           img.onerror = () => {
             URL.revokeObjectURL(url);
@@ -1687,7 +1595,7 @@
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const dur = video.duration || 0;
             URL.revokeObjectURL(url);
-            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: dur }), "image/jpeg", 0.8);
+            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: dur }), "image/jpeg", 0.78);
           };
           video.onerror = () => {
             URL.revokeObjectURL(url);
@@ -1831,9 +1739,6 @@
 
         updateMainHeader();
         if (target === "settings") updateStorageStats();
-        if (target === "reddit" && document.getElementById("reddit-feed").children.length === 0) {
-          loadRedditFeed(true);
-        }
       });
     });
 
@@ -1850,14 +1755,6 @@
           </button>`;
         document.getElementById("btn-open-slideshow").onclick = openSlideshowSetup;
         document.getElementById("btn-new-folder").onclick = promptCreateFolder;
-      } else if (activeTab === "reddit") {
-        headerTitle.textContent = "Reddit";
-        headerLeft.innerHTML = "";
-        headerRight.innerHTML = `
-          <button class="icon-btn" id="btn-manage-subs" title="Mes subreddits">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          </button>`;
-        document.getElementById("btn-manage-subs").onclick = openManageSubredditsModal;
       } else if (activeTab === "html") {
         headerTitle.textContent = "Apps HTML";
         headerLeft.innerHTML = "";
@@ -1881,7 +1778,15 @@
     let currentFolderMedia = [];
     let activeObjectUrls = [];
 
+    function revokeActiveUrls() {
+      for (const u of activeObjectUrls) {
+        URL.revokeObjectURL(u);
+      }
+      activeObjectUrls = [];
+    }
+
     async function renderFolders() {
+      revokeActiveUrls();
       foldersCache = await dbGetAll("folders");
       foldersCache.sort((a, b) => a.createdAt - b.createdAt);
       const allMedia = await dbGetAll("media");
@@ -1922,6 +1827,8 @@
           coverHtml = `<img src="${url}" alt="" />`;
         }
 
+        const totalBytes = items.reduce((acc, m) => acc + (m.blob ? m.blob.size : 0), 0);
+
         card.innerHTML = `
           <div class="folder-cover">
             ${coverHtml}
@@ -1935,7 +1842,7 @@
           </div>
           <div class="folder-meta">
             <div class="folder-name">${escapeHtml(folder.name)}</div>
-            <div class="folder-count">${items.length} élément${items.length > 1 ? "s" : ""}</div>
+            <div class="folder-count">${items.length} élément${items.length > 1 ? "s" : ""}${totalBytes > 0 ? ` • ${formatBytes(totalBytes)}` : ""}</div>
           </div>
         `;
 
@@ -2071,6 +1978,7 @@
     });
 
     async function renderFolderMedia() {
+      revokeActiveUrls();
       currentFolderMedia = await dbGetMediaByFolder(currentFolderId);
       currentFolderMedia.sort((a, b) => a.createdAt - b.createdAt);
 
@@ -2094,7 +2002,7 @@
 
         const isVideo = item.type.startsWith("video/");
         cell.innerHTML = `
-          <img src="${thumbUrl}" loading="lazy" alt="" />
+          <img src="${thumbUrl}" loading="lazy" decoding="async" alt="" />
           ${isVideo ? `<div class="video-badge">▶ ${formatDuration(item.duration)}</div>` : ""}
           <div class="select-check">✓</div>
         `;
@@ -2196,8 +2104,11 @@
       const files = Array.from(e.target.files || []);
       if (!files.length || !currentFolderId) return;
 
+      await ensurePersistentStorage(false);
       showToast(`Importation de ${files.length} fichier(s)...`);
-      for (const file of files) {
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
         const { thumbBlob, duration } = await generateThumbnail(file, file.type);
         await dbPut("media", {
           id: uid(),
@@ -2207,7 +2118,7 @@
           blob: file,
           thumbBlob,
           duration,
-          createdAt: Date.now()
+          createdAt: Date.now() + i
         });
       }
       e.target.value = "";
@@ -2672,314 +2583,7 @@
     };
 
     /* ==========================================================================
-       9. INTEGRATED REDDIT CLIENT + CLOUDFLARE WORKER + FLOATING SAVE
-       ========================================================================== */
-    const REDDIT_WORKER_URL = "https://bitter-haze-c185.falkes74.workers.dev";
-    const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
-    let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
-    let currentRedditMode = "feed";
-    let currentRedditTarget = "";
-    let redditAfterToken = null;
-
-    function saveSubredditsList() {
-      localStorage.setItem(SUBS_STORAGE_KEY, JSON.stringify(savedSubreddits));
-      renderSubChips();
-    }
-
-    function renderSubChips() {
-      const container = document.getElementById("reddit-sub-chips");
-      container.innerHTML = "";
-
-      const feedChip = document.createElement("div");
-      feedChip.className = "sub-chip" + (currentRedditMode === "feed" ? " active" : "");
-      feedChip.textContent = "Mon Fil (Suivis)";
-      feedChip.onclick = () => {
-        currentRedditMode = "feed";
-        renderSubChips();
-        loadRedditFeed(true);
-      };
-      container.appendChild(feedChip);
-
-      savedSubreddits.forEach(sub => {
-        const chip = document.createElement("div");
-        chip.className = "sub-chip" + (currentRedditMode === "single" && currentRedditTarget.toLowerCase() === sub.toLowerCase() ? " active" : "");
-        chip.textContent = `r/${sub}`;
-        chip.onclick = () => {
-          currentRedditMode = "single";
-          currentRedditTarget = sub;
-          renderSubChips();
-          loadRedditFeed(true);
-        };
-        container.appendChild(chip);
-      });
-    }
-
-    document.getElementById("btn-reddit-go").onclick = () => {
-      const raw = document.getElementById("reddit-search-input").value.trim();
-      if (!raw) return;
-      if (raw.toLowerCase().startsWith("r/")) {
-        currentRedditMode = "single";
-        currentRedditTarget = raw.slice(2);
-      } else if (!raw.includes(" ")) {
-        currentRedditMode = "single";
-        currentRedditTarget = raw;
-      } else {
-        currentRedditMode = "search";
-        currentRedditTarget = raw;
-      }
-      renderSubChips();
-      loadRedditFeed(true);
-    };
-
-    function openManageSubredditsModal() {
-      let html = `
-        <div class="sheet-title">Mes Subreddits suivis</div>
-        <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <input type="text" id="add-sub-input" class="search-input" placeholder="Nom du subreddit (ex: cats)" />
-          <button class="primary-btn" id="btn-confirm-add-sub" style="width:auto;margin:0;padding:0 16px;">Ajouter</button>
-        </div>
-        <div id="subs-manage-list">
-      `;
-      savedSubreddits.forEach(sub => {
-        html += `
-          <div class="folder-pick-item">
-            <span>r/${escapeHtml(sub)}</span>
-            <button class="text-btn" style="color:var(--danger);" data-del-sub="${escapeHtml(sub)}">Retirer</button>
-          </div>`;
-      });
-      html += `</div><button class="secondary-btn" onclick="closeSheet()">Fermer</button>`;
-      openSheet(html);
-
-      document.getElementById("btn-confirm-add-sub").onclick = () => {
-        const val = document.getElementById("add-sub-input").value.trim().replace(/^r\//i, "");
-        if (val && !savedSubreddits.some(s => s.toLowerCase() === val.toLowerCase())) {
-          savedSubreddits.push(val);
-          saveSubredditsList();
-          openManageSubredditsModal();
-          showToast(`r/${val} ajouté`);
-        }
-      };
-
-      document.querySelectorAll("[data-del-sub]").forEach(btn => {
-        btn.onclick = () => {
-          const toDel = btn.dataset.delSub;
-          savedSubreddits = savedSubreddits.filter(s => s !== toDel);
-          saveSubredditsList();
-          openManageSubredditsModal();
-        };
-      });
-    }
-
-    function safeParseRedditJson(rawText) {
-      if (!rawText || typeof rawText !== "string") return null;
-      const trimmed = rawText.trim();
-      if (!trimmed.startsWith("{")) return null;
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed && parsed.data && Array.isArray(parsed.data.children)) {
-          return parsed;
-        }
-      } catch (_) {
-        return null;
-      }
-      return null;
-    }
-
-    async function fetchRedditJsonWithFallback(targetUrl) {
-      const workerBase = REDDIT_WORKER_URL.replace(/\/+$/, "");
-      const workerEndpoint = `${workerBase}/?url=${encodeURIComponent(targetUrl)}`;
-      const resp = await fetch(workerEndpoint, {
-        method: "GET",
-        headers: { "Accept": "application/json" }
-      });
-
-      const text = await resp.text();
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-
-      const data = safeParseRedditJson(text);
-      if (!data) {
-        throw new Error("Réponse Reddit inattendue");
-      }
-      return data;
-    }
-
-    async function loadRedditFeed(reset = false) {
-      const feedEl = document.getElementById("reddit-feed");
-      const loader = document.getElementById("reddit-loader");
-      const moreBtn = document.getElementById("btn-reddit-more");
-
-      if (reset) {
-        feedEl.innerHTML = "";
-        redditAfterToken = null;
-      }
-
-      loader.style.display = "block";
-      moreBtn.style.display = "none";
-
-      try {
-        let posts = [];
-        if (currentRedditMode === "feed") {
-          const subs = savedSubreddits.length > 0 ? savedSubreddits : ["wallpaper"];
-          const combined = [];
-          for (const sub of subs) {
-            const subUrl = `https://www.reddit.com/r/${encodeURIComponent(sub)}/hot.json?limit=15&raw_json=1`;
-            try {
-              const json = await fetchRedditJsonWithFallback(subUrl);
-              combined.push(...(json.data?.children || []));
-            } catch (_) {
-              // Ignore un subreddit qui échoue isolément
-            }
-          }
-          if (combined.length === 0) {
-            throw new Error("Accès Reddit bloqué ou indisponible");
-          }
-          posts = combined;
-          redditAfterToken = null;
-        } else if (currentRedditMode === "single") {
-          const url = `https://www.reddit.com/r/${encodeURIComponent(currentRedditTarget)}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${encodeURIComponent(redditAfterToken)}` : ""}`;
-          const json = await fetchRedditJsonWithFallback(url);
-          redditAfterToken = json.data?.after || null;
-          posts = json.data?.children || [];
-        } else {
-          const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(currentRedditTarget)}&limit=25&raw_json=1${redditAfterToken ? `&after=${encodeURIComponent(redditAfterToken)}` : ""}`;
-          const json = await fetchRedditJsonWithFallback(url);
-          redditAfterToken = json.data?.after || null;
-          posts = json.data?.children || [];
-        }
-
-        let renderedCount = 0;
-        for (const child of posts) {
-          const p = child && child.data ? child.data : null;
-          if (!p) continue;
-          const mediaInfo = extractRedditMedia(p);
-          if (!mediaInfo) continue;
-          renderedCount++;
-
-          const card = document.createElement("div");
-          card.className = "reddit-card";
-
-          const isSub = savedSubreddits.some(s => s.toLowerCase() === String(p.subreddit || "").toLowerCase());
-          card.innerHTML = `
-            <div class="reddit-card-header">
-              <span class="reddit-sub-name">r/${escapeHtml(p.subreddit || "")}</span>
-              <button class="text-btn" style="font-size:12px;" data-quick-sub="${escapeHtml(p.subreddit || "")}">${isSub ? "✓ Suivi" : "+ Suivre"}</button>
-            </div>
-            <div class="reddit-title">${escapeHtml(p.title || "")}</div>
-            <div class="reddit-media-box">
-              ${mediaInfo.isVideo
-                ? `<video src="${mediaInfo.url}" controls loop muted playsinline preload="metadata"></video>`
-                : `<img src="${mediaInfo.url}" loading="lazy" alt="" />`
-              }
-              <button class="reddit-save-fab">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                </svg>
-                <span>Enregistrer</span>
-              </button>
-            </div>
-          `;
-
-          card.querySelector("[data-quick-sub]").onclick = (e) => {
-            const subName = e.target.dataset.quickSub;
-            if (subName && !savedSubreddits.some(s => s.toLowerCase() === subName.toLowerCase())) {
-              savedSubreddits.push(subName);
-              saveSubredditsList();
-              e.target.textContent = "✓ Suivi";
-              showToast(`Abonné à r/${subName}`);
-            }
-          };
-
-          card.querySelector(".reddit-save-fab").onclick = () => {
-            promptSaveRedditMediaToFolder(mediaInfo);
-          };
-
-          feedEl.appendChild(card);
-        }
-
-        if (renderedCount === 0 && reset) {
-          feedEl.innerHTML = `<div class="empty-state">Aucune image ou vidéo trouvée sur ce flux.</div>`;
-        }
-        if (redditAfterToken) moreBtn.style.display = "block";
-      } catch (err) {
-        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (${escapeHtml(err && err.message ? err.message : "réseau")}).</div>`;
-      } finally {
-        loader.style.display = "none";
-      }
-    }
-
-    document.getElementById("btn-reddit-more").onclick = () => loadRedditFeed(false);
-
-    function extractRedditMedia(p) {
-      if (p.is_video && p.media?.reddit_video?.fallback_url) {
-        return { url: p.media.reddit_video.fallback_url, isVideo: true };
-      }
-      if (p.preview?.reddit_video_preview?.fallback_url) {
-        return { url: p.preview.reddit_video_preview.fallback_url, isVideo: true };
-      }
-      if (p.is_gallery && p.media_metadata) {
-        const firstKey = Object.keys(p.media_metadata)[0];
-        const meta = p.media_metadata[firstKey];
-        if (meta?.s?.u) {
-          return { url: meta.s.u.replace(/&amp;/g, "&"), isVideo: false };
-        }
-      }
-      const u = p.url_overridden_by_dest || p.url || "";
-      if (/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(u)) {
-        return { url: u, isVideo: false };
-      }
-      if (p.preview?.images?.[0]?.source?.url) {
-        return { url: p.preview.images[0].source.url.replace(/&amp;/g, "&"), isVideo: false };
-      }
-      return null;
-    }
-
-    async function promptSaveRedditMediaToFolder(mediaInfo) {
-      const folders = await dbGetAll("folders");
-      if (folders.length === 0) {
-        showToast("Créez d'abord un dossier dans l'onglet Dossiers");
-        return;
-      }
-
-      let html = `<div class="sheet-title">Enregistrer dans quel dossier ?</div>`;
-      folders.forEach(f => {
-        html += `<div class="folder-pick-item" data-rsave-fid="${f.id}"><span>${escapeHtml(f.name)}</span><span>+</span></div>`;
-      });
-      html += `<button class="secondary-btn" onclick="closeSheet()">Annuler</button>`;
-      openSheet(html);
-
-      document.querySelectorAll("[data-rsave-fid]").forEach(el => {
-        el.onclick = async () => {
-          const targetFid = el.dataset.rsaveFid;
-          closeSheet();
-          showToast("Téléchargement en cours...");
-          try {
-            const resp = await fetch(mediaInfo.url);
-            const blob = await resp.blob();
-            const mime = blob.type || (mediaInfo.isVideo ? "video/mp4" : "image/jpeg");
-            const { thumbBlob, duration } = await generateThumbnail(blob, mime);
-            await dbPut("media", {
-              id: uid(),
-              folderId: targetFid,
-              name: `reddit_${Date.now()}.${mediaInfo.isVideo ? "mp4" : "jpg"}`,
-              type: mime,
-              blob,
-              thumbBlob,
-              duration,
-              createdAt: Date.now()
-            });
-            showToast("Enregistré dans le dossier !");
-          } catch (e) {
-            showToast("Erreur réseau lors du téléchargement");
-          }
-        };
-      });
-    }
-
-    /* ==========================================================================
-       10. DEDICATED HTML APPS SECTION
+       9. DEDICATED HTML APPS SECTION (UNCHANGED)
        ========================================================================== */
     let currentHtmlBlobUrl = null;
 
@@ -3082,7 +2686,7 @@
     };
 
     /* ==========================================================================
-       11. SETTINGS: CHANGE PIN, ZIP EXPORT & ZIP IMPORT
+       10. SETTINGS: CHANGE PIN, STORAGE QUOTA, ZIP EXPORT & ZIP IMPORT
        ========================================================================== */
     document.getElementById("btn-change-pin").onclick = () => {
       lockApp("verify_old", "Entrez votre code actuel");
@@ -3092,11 +2696,50 @@
       lockApp("unlock", "Entrez le code");
     };
 
+    document.getElementById("btn-request-persist").onclick = async () => {
+      await ensurePersistentStorage(true);
+      await updateStorageStats();
+    };
+
     async function updateStorageStats() {
       const folders = await dbGetAll("folders");
       const media = await dbGetAll("media");
       const htmls = await dbGetAll("htmlApps");
-      document.getElementById("storage-stats").textContent = `${folders.length} dossiers • ${media.length} médias • ${htmls.length} HTML`;
+      const totalMediaBytes = media.reduce((sum, m) => sum + (m.blob ? m.blob.size : 0), 0);
+
+      document.getElementById("storage-stats").textContent =
+        `${folders.length} dossiers • ${media.length} médias (${formatBytes(totalMediaBytes)}) • ${htmls.length} HTML`;
+
+      let usedBytes = totalMediaBytes;
+      let quotaBytes = 0;
+
+      if (navigator.storage && navigator.storage.estimate) {
+        try {
+          const est = await navigator.storage.estimate();
+          if (typeof est.usage === "number") usedBytes = Math.max(usedBytes, est.usage);
+          if (typeof est.quota === "number" && est.quota > 0) quotaBytes = est.quota;
+        } catch {}
+      }
+
+      const quotaEl = document.getElementById("storage-quota");
+      const barEl = document.getElementById("storage-bar-fill");
+
+      if (quotaBytes > 0) {
+        quotaEl.textContent = `${formatBytes(usedBytes)} / ${formatBytes(quotaBytes)}`;
+        const pct = Math.min(100, (usedBytes / quotaBytes) * 100);
+        barEl.style.width = `${pct.toFixed(1)}%`;
+      } else {
+        quotaEl.textContent = `${formatBytes(usedBytes)} utilisés`;
+        barEl.style.width = "0%";
+      }
+
+      const persistEl = document.getElementById("persist-status");
+      if (navigator.storage && navigator.storage.persisted) {
+        const isPersisted = await navigator.storage.persisted();
+        persistEl.textContent = isPersisted ? "Actif (protégé contre le nettoyage)" : "Toucher pour demander la protection";
+      } else {
+        persistEl.textContent = "Géré automatiquement par le navigateur";
+      }
     }
 
     document.getElementById("btn-export-zip").onclick = async () => {
@@ -3120,7 +2763,7 @@
         });
       }
 
-      const zipBlob = await zip.generateAsync({ type: "blob" });
+      const zipBlob = await zip.generateAsync({ type: "blob", streamFiles: true });
       const url = URL.createObjectURL(zipBlob);
       const a = document.createElement("a");
       a.href = url;
@@ -3128,7 +2771,7 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
       showToast("Export ZIP terminé");
     };
 
@@ -3138,6 +2781,7 @@
       const file = e.target.files?.[0];
       if (!file || typeof JSZip === "undefined") return;
 
+      await ensurePersistentStorage(false);
       showToast("Lecture de l'archive ZIP...");
       try {
         const zip = await JSZip.loadAsync(file);
@@ -3186,7 +2830,7 @@
             blob: typedBlob,
             thumbBlob,
             duration,
-            createdAt: Date.now()
+            createdAt: Date.now() + importedCount
           });
           importedCount++;
         }
@@ -3201,7 +2845,7 @@
     });
 
     /* ==========================================================================
-       12. MODAL SHEET HELPER & INIT
+       11. MODAL SHEET HELPER & INIT
        ========================================================================== */
     const modalBackdrop = document.getElementById("modal-backdrop");
     const sheetBox = document.getElementById("sheet-box");
@@ -3229,10 +2873,11 @@
 
     (async function boot() {
       await initDB();
+      await ensurePersistentStorage(false);
       updateMainHeader();
-      renderSubChips();
       await renderFolders();
       await renderHtmlApps();
+      await updateStorageStats();
     })();
   </script>
 </body>
