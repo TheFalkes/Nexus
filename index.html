@@ -222,7 +222,6 @@
       pointer-events: auto;
     }
 
-    /* Top Header respecting Dynamic Island */
     .app-header {
       padding-top: calc(var(--safe-top) + 6px);
       padding-bottom: 10px;
@@ -298,7 +297,6 @@
       opacity: 0.6;
     }
 
-    /* Views Container */
     .views-container {
       flex: 1;
       position: relative;
@@ -504,7 +502,6 @@
       pointer-events: none;
     }
 
-    /* Selection Action Bar */
     .selection-bar {
       position: fixed;
       bottom: 0;
@@ -851,7 +848,6 @@
       display: block;
     }
 
-    /* Bouton discret flottant demandé pour sauvegarder dans un dossier */
     .reddit-save-fab {
       position: absolute;
       bottom: 12px;
@@ -931,7 +927,6 @@
       margin-top: 2px;
     }
 
-    /* Fullscreen Isolated HTML Runner */
     #html-runner-modal {
       position: fixed;
       inset: 0;
@@ -954,7 +949,6 @@
       background: #000000;
     }
 
-    /* Petit bouton discret flottant pour quitter l'app HTML */
     .html-exit-pill {
       position: fixed;
       top: calc(var(--safe-top) + 4px);
@@ -1153,7 +1147,6 @@
       background: var(--accent-soft);
     }
 
-    /* Toast Notification */
     #toast {
       position: fixed;
       top: calc(var(--safe-top) + 12px);
@@ -1203,7 +1196,6 @@
 </head>
 <body>
 
-  <!-- TOAST -->
   <div id="toast"></div>
 
   <!-- ================= LOCK SCREEN ================= -->
@@ -1242,7 +1234,6 @@
 
   <!-- ================= MAIN APP ================= -->
   <div id="app-shell">
-    <!-- Dynamic Header -->
     <header class="app-header">
       <div class="header-left" id="main-header-left">
         <button class="icon-btn" id="btn-open-slideshow" title="Diaporama aléatoire">
@@ -1262,7 +1253,6 @@
       </div>
     </header>
 
-    <!-- Views -->
     <div class="views-container">
       <!-- TAB 1: FOLDERS -->
       <div class="view-page active" id="view-folders">
@@ -1377,7 +1367,6 @@
       </div>
     </div>
 
-    <!-- Bottom Navigation -->
     <nav class="tab-bar">
       <button class="tab-item active" data-tab="folders">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1442,7 +1431,6 @@
 
     <input type="file" id="media-file-input" accept="image/*,video/*" multiple style="display:none;" />
 
-    <!-- Multi-selection Action Bar -->
     <div class="selection-bar" id="selection-bar">
       <button class="sel-action-btn" id="sel-move">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1542,25 +1530,36 @@
 
   <script>
     /* ==========================================================================
-       1. SECURITY & PIN HASHING (Code par défaut: 0507 - jamais écrit en clair)
+       1. SECURITY & PIN HASHING (Calcul dynamique fiable pour le code par défaut)
        ========================================================================== */
-    const DEFAULT_PIN_HASH = "e6163003c3298f6d242a8401e565e2d531845d05a7d6a0a871b27848367730c0"; // SHA-256("vault_salt_0507")
     const STORAGE_PIN_KEY = "vault_pin_hash_v1";
 
     async function hashPin(pin) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode("vault_salt_" + pin);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+      const salted = "vault_salt_" + pin;
+      if (window.crypto && window.crypto.subtle) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(salted);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      // Fallback léger si ouvert hors contexte HTTPS/localhost
+      let h = 2166136261;
+      for (let i = 0; i < salted.length; i++) {
+        h ^= salted.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return "fnv_" + (h >>> 0).toString(16);
     }
 
-    function getStoredPinHash() {
-      return localStorage.getItem(STORAGE_PIN_KEY) || DEFAULT_PIN_HASH;
+    async function getExpectedPinHash() {
+      const custom = localStorage.getItem(STORAGE_PIN_KEY);
+      if (custom) return custom;
+      return await hashPin("0507");
     }
 
     /* ==========================================================================
-       2. INDEXEDDB DATABASE ENGINE (Gigaoctets de stockage local)
+       2. INDEXEDDB DATABASE ENGINE
        ========================================================================== */
     const DB_NAME = "VaultProDB";
     const DB_VERSION = 1;
@@ -1650,7 +1649,6 @@
       return `${m}:${s.toString().padStart(2, "0")}`;
     }
 
-    // Génère une miniature statique propre pour les photos et la 1ère frame des vidéos
     function generateThumbnail(blob, type) {
       return new Promise((resolve) => {
         const url = URL.createObjectURL(blob);
@@ -1705,7 +1703,7 @@
        4. LOCK SCREEN CONTROLLER & AUTO-LOCK ON BACKGROUND
        ========================================================================== */
     let currentPinInput = "";
-    let pinMode = "unlock"; // "unlock" | "verify_old" | "new_1" | "new_2"
+    let pinMode = "unlock";
     let tempNewPin = "";
 
     const lockScreen = document.getElementById("lock-screen");
@@ -1727,12 +1725,10 @@
       lockPrompt.textContent = promptText;
       lockScreen.classList.remove("unlocked");
       appShell.classList.remove("visible");
-      // Fermer les lecteurs actifs par sécurité
       closeSlideshow();
       closeViewer();
     }
 
-    // Reverrouillage automatique dès qu'on quitte ou ferme l'application
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && pinMode === "unlock") {
         lockApp("unlock", "Entrez le code");
@@ -1757,9 +1753,10 @@
 
       if (currentPinInput.length === 4) {
         const enteredHash = await hashPin(currentPinInput);
+        const expectedHash = await getExpectedPinHash();
 
         if (pinMode === "unlock") {
-          if (enteredHash === getStoredPinHash()) {
+          if (enteredHash === expectedHash) {
             setTimeout(() => {
               lockScreen.classList.add("unlocked");
               appShell.classList.add("visible");
@@ -1770,7 +1767,7 @@
             triggerPinError();
           }
         } else if (pinMode === "verify_old") {
-          if (enteredHash === getStoredPinHash()) {
+          if (enteredHash === expectedHash) {
             currentPinInput = "";
             updatePinDots();
             pinMode = "new_1";
@@ -1884,11 +1881,6 @@
     let currentFolderId = null;
     let currentFolderMedia = [];
     let activeObjectUrls = [];
-
-    function revokeTempUrls() {
-      activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
-      activeObjectUrls = [];
-    }
 
     async function renderFolders() {
       foldersCache = await dbGetAll("folders");
@@ -2040,7 +2032,6 @@
 
     document.getElementById("btn-back-folders").onclick = closeFolderDetail;
 
-    // Geste iPhone : Swipe depuis le bord gauche (x < 32px) pour fermer le dossier
     let edgeSwipeStartX = 0;
     let edgeSwipeStartY = 0;
     let isEdgeSwiping = false;
@@ -2109,7 +2100,6 @@
           <div class="select-check">✓</div>
         `;
 
-        // Gestion stricte : différencier le scroll vertical du tap court et de l'appui long (1s)
         let pressTimer = null;
         let startX = 0;
         let startY = 0;
@@ -2151,7 +2141,6 @@
           }
         });
 
-        // Support clic souris desktop
         cell.addEventListener("click", (e) => {
           if (e.detail === 0) return;
           if (isSelectionMode) {
@@ -2202,7 +2191,6 @@
       }
     }
 
-    // Import Photos / Vidéos depuis l'iPhone
     document.getElementById("btn-import-media").onclick = () => document.getElementById("media-file-input").click();
 
     document.getElementById("media-file-input").addEventListener("change", async (e) => {
@@ -2228,7 +2216,6 @@
       showToast("Importation terminée");
     });
 
-    // Actions de sélection multiple (Déplacer, Copier, Supprimer)
     document.getElementById("sel-delete").onclick = async () => {
       if (selectedMediaIds.size === 0) return;
       for (const id of selectedMediaIds) {
@@ -2280,7 +2267,7 @@
     }
 
     /* ==========================================================================
-       7. FULLSCREEN MEDIA VIEWER (ZOOM PINCH + SWIPE DOWN TO CLOSE + VIDEO SCRUB)
+       7. FULLSCREEN MEDIA VIEWER
        ========================================================================== */
     const mediaViewer = document.getElementById("media-viewer");
     const viewerImg = document.getElementById("viewer-img");
@@ -2291,7 +2278,6 @@
     let viewerIndex = 0;
     let currentViewerUrl = null;
 
-    // Variables de zoom & gestes
     let imgScale = 1;
     let imgPosX = 0;
     let imgPosY = 0;
@@ -2353,7 +2339,6 @@
 
     document.getElementById("btn-close-viewer").onclick = closeViewer;
 
-    // Contrôles vidéo personnalisés
     function updatePlayPauseIcon(isPaused) {
       document.getElementById("vid-play-icon").innerHTML = isPaused
         ? `<polygon points="5 3 19 12 5 21 5 3"></polygon>`
@@ -2381,7 +2366,6 @@
       viewerVideo.currentTime = (vidScrubber.value / 100) * viewerVideo.duration;
     };
 
-    // Gestes tactiles dans la visionneuse (Pinch-to-zoom, Double-tap, Swipe bas pour fermer, Swipe gauche/droite pour suivant/précédent)
     const viewerStage = document.getElementById("viewer-stage");
     let lastTapTime = 0;
 
@@ -2397,7 +2381,6 @@
       } else if (e.touches.length === 1) {
         const now = Date.now();
         if (now - lastTapTime < 280 && viewerImg.style.display === "block") {
-          // Double tap zoom
           if (imgScale > 1) {
             resetImageTransform();
           } else {
@@ -2454,7 +2437,6 @@
         }
         mediaViewer.style.transform = "translateY(0)";
 
-        // Navigation photo suivante/précédente par swipe horizontal
         if (Math.abs(dx) > 65 && Math.abs(dy) < 60) {
           if (dx < 0 && viewerIndex < currentFolderMedia.length - 1) {
             viewerIndex++;
@@ -2467,7 +2449,6 @@
       }
     });
 
-    // Options individuelles sur un média ouvert (Déplacer, Copier, Définir comme couverture, Supprimer)
     document.getElementById("btn-viewer-options").onclick = () => {
       const item = currentFolderMedia[viewerIndex];
       if (!item) return;
@@ -2508,7 +2489,7 @@
     };
 
     /* ==========================================================================
-       8. RANDOM MULTI-FOLDER SLIDESHOW (STORIES STYLE)
+       8. RANDOM MULTI-FOLDER SLIDESHOW
        ========================================================================== */
     let slideshowQueue = [];
     let slideshowIdx = 0;
@@ -2574,7 +2555,6 @@
           return;
         }
 
-        // Mélange 100% aléatoire (Fisher-Yates Shuffle)
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -2592,7 +2572,6 @@
       const barsContainer = document.getElementById("story-bars");
       barsContainer.innerHTML = "";
 
-      // Limiter visuellement à max 30 barres si des centaines de médias
       const barCount = Math.min(slideshowQueue.length, 30);
       for (let i = 0; i < barCount; i++) {
         barsContainer.innerHTML += `<div class="story-bar-track"><div class="story-bar-fill" id="sbar-${i}"></div></div>`;
@@ -2618,7 +2597,6 @@
       const folder = foldersCache.find(f => f.id === item.folderId);
       document.getElementById("story-folder-label").textContent = folder ? folder.name : "";
 
-      // Mise à jour des barres Instagram
       const barCount = Math.min(slideshowQueue.length, 30);
       const mappedIdx = slideshowIdx % barCount;
       for (let i = 0; i < barCount; i++) {
@@ -2633,7 +2611,6 @@
       currentSlideUrl = URL.createObjectURL(item.blob);
 
       if (item.type.startsWith("video/")) {
-        // Lecture complète de la vidéo quelle que soit la durée photo choisie
         storyImg.style.display = "none";
         storyVideo.style.display = "block";
         storyVideo.src = currentSlideUrl;
@@ -2700,7 +2677,7 @@
        ========================================================================== */
     const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
     let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
-    let currentRedditMode = "feed"; // "feed" (tous les subs suivis) | "single" | "search"
+    let currentRedditMode = "feed";
     let currentRedditTarget = "";
     let redditAfterToken = null;
 
@@ -2713,7 +2690,6 @@
       const container = document.getElementById("reddit-sub-chips");
       container.innerHTML = "";
 
-      // Puce "Mon Fil" (agrège tous les subreddits suivis)
       const feedChip = document.createElement("div");
       feedChip.className = "sub-chip" + (currentRedditMode === "feed" ? " active" : "");
       feedChip.textContent = "Mon Fil (Suivis)";
@@ -2886,15 +2862,12 @@
     document.getElementById("btn-reddit-more").onclick = () => loadRedditFeed(false);
 
     function extractRedditMedia(p) {
-      // Vidéo Reddit native
       if (p.is_video && p.media?.reddit_video?.fallback_url) {
         return { url: p.media.reddit_video.fallback_url, isVideo: true };
       }
-      // Preview vidéo MP4 (GIFV / Imgur / Reddit)
       if (p.preview?.reddit_video_preview?.fallback_url) {
         return { url: p.preview.reddit_video_preview.fallback_url, isVideo: true };
       }
-      // Galerie Reddit (prend la 1ère image haute résolution)
       if (p.is_gallery && p.media_metadata) {
         const firstKey = Object.keys(p.media_metadata)[0];
         const meta = p.media_metadata[firstKey];
@@ -2902,7 +2875,6 @@
           return { url: meta.s.u.replace(/&amp;/g, "&"), isVideo: false };
         }
       }
-      // Image directe
       const u = p.url_overridden_by_dest || p.url || "";
       if (/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(u)) {
         return { url: u, isVideo: false };
@@ -2956,7 +2928,7 @@
     }
 
     /* ==========================================================================
-       10. DEDICATED HTML APPS SECTION (ISOLATED FULLSCREEN RUNNER)
+       10. DEDICATED HTML APPS SECTION
        ========================================================================== */
     let currentHtmlBlobUrl = null;
 
@@ -3032,7 +3004,6 @@
     function launchHtmlApp(app) {
       if (currentHtmlBlobUrl) URL.revokeObjectURL(currentHtmlBlobUrl);
 
-      // Injection propre d'une balise meta viewport et fond sombre par défaut pour éviter tout flou ou débordement
       let cleanCode = app.code;
       if (!/name=["']viewport["']/i.test(cleanCode)) {
         const vpTag = `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">`;
@@ -3077,7 +3048,6 @@
       document.getElementById("storage-stats").textContent = `${folders.length} dossiers • ${media.length} médias • ${htmls.length} HTML`;
     }
 
-    // EXPORT ZIP (Recrée exactement l'arborescence Dossier 1/, Dossier 2/, etc.)
     document.getElementById("btn-export-zip").onclick = async () => {
       if (typeof JSZip === "undefined") {
         showToast("Librairie ZIP indisponible hors-ligne");
@@ -3111,7 +3081,6 @@
       showToast("Export ZIP terminé");
     };
 
-    // IMPORT ZIP (Lit les dossiers dans le ZIP et recrée automatiquement les dossiers + médias)
     document.getElementById("btn-import-zip").onclick = () => document.getElementById("zip-file-input").click();
 
     document.getElementById("zip-file-input").addEventListener("change", async (e) => {
@@ -3153,7 +3122,7 @@
           else if (/\.png$/.test(lower)) mime = "image/png";
           else if (/\.webp$/.test(lower)) mime = "image/webp";
           else if (/\.gif$/.test(lower)) mime = "image/gif";
-          else if (!/\.(jpg|jpeg)$/.test(lower)) continue; // Ignore fichiers non médias
+          else if (!/\.(jpg|jpeg)$/.test(lower)) continue;
 
           const typedBlob = new Blob([rawBlob], { type: mime });
           const { thumbBlob, duration } = await generateThumbnail(typedBlob, mime);
@@ -3207,7 +3176,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    // Boot
     (async function boot() {
       await initDB();
       updateMainHeader();
