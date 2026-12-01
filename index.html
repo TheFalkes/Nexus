@@ -1543,7 +1543,6 @@
         const hashArray = Array.from(new Uint8Array(hashBuffer));
         return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
       }
-      // Fallback léger si ouvert hors contexte HTTPS/localhost
       let h = 2166136261;
       for (let i = 0; i < salted.length; i++) {
         h ^= salted.charCodeAt(i);
@@ -2673,7 +2672,7 @@
     };
 
     /* ==========================================================================
-       9. INTEGRATED REDDIT CLIENT + FLOATING SAVE TO FOLDER
+       9. INTEGRATED REDDIT CLIENT + MULTI-ROUTE FALLBACK + FLOATING SAVE
        ========================================================================== */
     const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
     let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
@@ -2770,6 +2769,32 @@
       });
     }
 
+    async function fetchRedditJsonWithFallback(targetUrl) {
+      const candidates = [
+        targetUrl,
+        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+      ];
+
+      let lastErr = null;
+      for (const candidate of candidates) {
+        try {
+          const resp = await fetch(candidate, { headers: { "Accept": "application/json" } });
+          if (!resp.ok) {
+            lastErr = new Error(`HTTP ${resp.status}`);
+            continue;
+          }
+          const data = await resp.json();
+          if (data && data.data && Array.isArray(data.data.children)) {
+            return data;
+          }
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Toutes les routes Reddit ont échoué");
+    }
+
     async function loadRedditFeed(reset = false) {
       const feedEl = document.getElementById("reddit-feed");
       const loader = document.getElementById("reddit-loader");
@@ -2794,8 +2819,7 @@
           url = `https://www.reddit.com/search.json?q=${encodeURIComponent(currentRedditTarget)}&limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
         }
 
-        const res = await fetch(url);
-        const json = await res.json();
+        const json = await fetchRedditJsonWithFallback(url);
         redditAfterToken = json.data?.after || null;
         const posts = json.data?.children || [];
 
@@ -2853,7 +2877,7 @@
         }
         if (redditAfterToken) moreBtn.style.display = "block";
       } catch (err) {
-        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (vérifiez votre connexion).</div>`;
+        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (${escapeHtml(err.message || "réseau")}).</div>`;
       } finally {
         loader.style.display = "none";
       }
