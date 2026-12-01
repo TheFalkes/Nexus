@@ -1,0 +1,3220 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vault" />
+  <meta name="theme-color" content="#000000" />
+  <title>Vault</title>
+
+  <!-- JSZip pour l'export et l'import ZIP avec conservation des dossiers -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #000000;
+      --bg-secondary: #111113;
+      --bg-tertiary: #1c1c1e;
+      --bg-elevated: #2c2c2e;
+      --glass-bg: rgba(24, 24, 27, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text-primary: #ffffff;
+      --text-secondary: #98989f;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --danger: #ff453a;
+      --success: #30d158;
+      --reddit: #ff4500;
+      --safe-top: env(safe-area-inset-top, 47px);
+      --safe-bottom: env(safe-area-inset-bottom, 34px);
+      --tabbar-height: 58px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+      font-family: inherit;
+    }
+
+    /* ================= LOCK SCREEN ================= */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 20%, #16161a 0%, #000000 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(var(--safe-top) + 32px) 24px calc(var(--safe-bottom) + 24px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    #lock-screen.unlocked {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.04);
+    }
+
+    .lock-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .lock-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+    }
+
+    .lock-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+    }
+
+    .pin-dots {
+      display: flex;
+      gap: 18px;
+      margin-top: 8px;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: transparent;
+      transition: all 0.15s ease;
+    }
+
+    .pin-dot.filled {
+      background: #ffffff;
+      border-color: #ffffff;
+      transform: scale(1.1);
+    }
+
+    .pin-dots.shake {
+      animation: shake 0.38s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    .pin-dots.shake .pin-dot {
+      border-color: var(--danger);
+      background: var(--danger);
+    }
+
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 78px);
+      gap: 18px 24px;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .key-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .key-btn:active {
+      background: rgba(255, 255, 255, 0.25);
+      transform: scale(0.95);
+    }
+
+    .key-btn .num {
+      font-size: 30px;
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .key-btn .letters {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      height: 10px;
+    }
+
+    .key-btn.empty {
+      background: transparent;
+      border: none;
+      pointer-events: none;
+    }
+
+    .key-btn.action {
+      background: transparent;
+      border: none;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    /* ================= MAIN APP SHELL ================= */
+    #app-shell {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #app-shell.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Top Header respecting Dynamic Island */
+    .app-header {
+      padding-top: calc(var(--safe-top) + 6px);
+      padding-bottom: 10px;
+      padding-left: 16px;
+      padding-right: 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 0.5px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 50;
+      min-height: calc(var(--safe-top) + 48px);
+      flex-shrink: 0;
+    }
+
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 72px;
+    }
+
+    .header-right {
+      justify-content: flex-end;
+    }
+
+    .header-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--accent);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:active {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(0.93);
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 2px;
+    }
+
+    .text-btn:active {
+      opacity: 0.6;
+    }
+
+    /* Views Container */
+    .views-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view-page {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 14px 16px calc(var(--tabbar-height) + var(--safe-bottom) + 24px);
+      display: none;
+    }
+
+    .view-page.active {
+      display: block;
+    }
+
+    /* ================= FOLDERS GRID ================= */
+    .folders-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .folder-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform 0.14s ease;
+    }
+
+    .folder-card:active {
+      transform: scale(0.97);
+    }
+
+    .folder-cover {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--bg-tertiary);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .folder-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .folder-cover-empty {
+      color: var(--text-tertiary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .folder-menu-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    .folder-meta {
+      padding: 10px 12px;
+    }
+
+    .folder-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .folder-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* ================= FOLDER DETAIL (MEDIA GRID) ================= */
+    #folder-detail-view {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-primary);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1);
+      will-change: transform;
+    }
+
+    #folder-detail-view.open {
+      transform: translateX(0);
+    }
+
+    .media-grid-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 2px 2px calc(var(--safe-bottom) + 76px);
+    }
+
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+    }
+
+    .media-thumb {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: var(--bg-tertiary);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .media-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    .video-badge {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    .select-check {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid #ffffff;
+      background: rgba(0, 0, 0, 0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      pointer-events: none;
+    }
+
+    .selection-mode .select-check {
+      display: flex;
+    }
+
+    .media-thumb.selected .select-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .media-thumb.selected::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 132, 255, 0.22);
+      pointer-events: none;
+    }
+
+    /* Selection Action Bar */
+    .selection-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 0.5px solid var(--glass-border);
+      padding: 12px 20px calc(var(--safe-bottom) + 10px);
+      display: none;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 120;
+    }
+
+    .selection-bar.visible {
+      display: flex;
+    }
+
+    .sel-action-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .sel-action-btn.danger {
+      color: var(--danger);
+    }
+
+    /* ================= FULLSCREEN MEDIA VIEWER ================= */
+    #media-viewer {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 500;
+      display: none;
+      flex-direction: column;
+      touch-action: none;
+    }
+
+    #media-viewer.open {
+      display: flex;
+    }
+
+    .viewer-topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: calc(var(--safe-top) + 8px) 16px 14px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 510;
+      transition: opacity 0.2s ease;
+    }
+
+    .viewer-stage {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #viewer-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      transform-origin: center center;
+      will-change: transform;
+      display: none;
+    }
+
+    #viewer-video-wrapper {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #viewer-video {
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .custom-video-controls {
+      position: absolute;
+      bottom: calc(var(--safe-bottom) + 16px);
+      left: 16px;
+      right: 16px;
+      background: rgba(20, 20, 22, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 515;
+    }
+
+    .video-scrubber {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    .video-scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    .video-time {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      min-width: 72px;
+      text-align: right;
+    }
+
+    /* ================= SLIDESHOW (STORIES STYLE) ================= */
+    #slideshow-player {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 600;
+      display: none;
+      flex-direction: column;
+    }
+
+    #slideshow-player.open {
+      display: flex;
+    }
+
+    .story-bars {
+      position: absolute;
+      top: calc(var(--safe-top) + 6px);
+      left: 10px;
+      right: 10px;
+      display: flex;
+      gap: 4px;
+      z-index: 620;
+    }
+
+    .story-bar-track {
+      flex: 1;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .story-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #ffffff;
+    }
+
+    .story-header {
+      position: absolute;
+      top: calc(var(--safe-top) + 18px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 620;
+    }
+
+    .story-folder-pill {
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.9);
+    }
+
+    .story-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .story-content img, .story-content video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .story-tap-left, .story-tap-right {
+      position: absolute;
+      top: 80px;
+      bottom: 40px;
+      width: 35%;
+      z-index: 615;
+    }
+
+    .story-tap-left { left: 0; }
+    .story-tap-right { right: 0; }
+
+    /* ================= REDDIT CLIENT TAB ================= */
+    .reddit-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .reddit-search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .sub-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .sub-chips::-webkit-scrollbar { display: none; }
+
+    .sub-chip {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .sub-chip.active {
+      background: var(--reddit);
+      border-color: var(--reddit);
+      color: #ffffff;
+    }
+
+    .reddit-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .reddit-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .reddit-card-header {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .reddit-sub-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .reddit-title {
+      padding: 0 12px 10px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.35;
+    }
+
+    .reddit-media-box {
+      position: relative;
+      background: #080808;
+      width: 100%;
+      max-height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .reddit-media-box img, .reddit-media-box video {
+      width: 100%;
+      max-height: 460px;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Bouton discret flottant demandé pour sauvegarder dans un dossier */
+    .reddit-save-fab {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(18, 18, 20, 0.76);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      padding: 7px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .reddit-save-fab:active {
+      transform: scale(0.94);
+      background: var(--accent);
+    }
+
+    /* ================= HTML APPS SECTION ================= */
+    .html-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .html-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .html-item-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .html-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .html-item-title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .html-item-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Fullscreen Isolated HTML Runner */
+    #html-runner-modal {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background: #000000;
+      z-index: 800;
+      display: none;
+    }
+
+    #html-runner-modal.open {
+      display: block;
+    }
+
+    #html-sandbox-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #000000;
+    }
+
+    /* Petit bouton discret flottant pour quitter l'app HTML */
+    .html-exit-pill {
+      position: fixed;
+      top: calc(var(--safe-top) + 4px);
+      right: 12px;
+      z-index: 810;
+      background: rgba(20, 20, 22, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.85);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.65;
+      transition: opacity 0.2s;
+    }
+
+    .html-exit-pill:active {
+      opacity: 1;
+      transform: scale(0.92);
+    }
+
+    /* ================= SETTINGS SECTION ================= */
+    .settings-group {
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    .settings-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-secondary);
+      margin: 0 0 8px 6px;
+    }
+
+    .settings-row {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 0.5px solid var(--glass-border);
+      cursor: pointer;
+    }
+
+    .settings-row:last-child {
+      border-bottom: none;
+    }
+
+    .settings-row:active {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .settings-row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .settings-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    /* ================= BOTTOM TAB BAR ================= */
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--tabbar-height) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 0.5px solid var(--glass-border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 80;
+    }
+
+    .tab-item {
+      flex: 1;
+      height: 100%;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .tab-item.active {
+      color: var(--accent);
+    }
+
+    /* ================= MODALS & SHEETS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 700;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .sheet-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--glass-border);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 20px calc(var(--safe-bottom) + 18px);
+      max-height: 85dvh;
+      overflow-y: auto;
+      animation: slideUp 0.22s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .folder-pick-item {
+      padding: 12px 14px;
+      background: var(--bg-tertiary);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .folder-pick-item.checked {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 12px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: rgba(36, 36, 40, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 99999;
+      transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 56px 24px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2.5px solid rgba(255,255,255,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 24px auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOAST -->
+  <div id="toast"></div>
+
+  <!-- ================= LOCK SCREEN ================= -->
+  <div id="lock-screen">
+    <div class="lock-header">
+      <div class="lock-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <div class="lock-title" id="lock-prompt">Entrez le code</div>
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+    </div>
+
+    <div class="keypad" id="keypad">
+      <button class="key-btn" data-key="1"><span class="num">1</span><span class="letters"></span></button>
+      <button class="key-btn" data-key="2"><span class="num">2</span><span class="letters">ABC</span></button>
+      <button class="key-btn" data-key="3"><span class="num">3</span><span class="letters">DEF</span></button>
+      <button class="key-btn" data-key="4"><span class="num">4</span><span class="letters">GHI</span></button>
+      <button class="key-btn" data-key="5"><span class="num">5</span><span class="letters">JKL</span></button>
+      <button class="key-btn" data-key="6"><span class="num">6</span><span class="letters">MNO</span></button>
+      <button class="key-btn" data-key="7"><span class="num">7</span><span class="letters">PQRS</span></button>
+      <button class="key-btn" data-key="8"><span class="num">8</span><span class="letters">TUV</span></button>
+      <button class="key-btn" data-key="9"><span class="num">9</span><span class="letters">WXYZ</span></button>
+      <div class="key-btn empty"></div>
+      <button class="key-btn" data-key="0"><span class="num">0</span><span class="letters"></span></button>
+      <button class="key-btn action" id="key-del">Effacer</button>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP ================= -->
+  <div id="app-shell">
+    <!-- Dynamic Header -->
+    <header class="app-header">
+      <div class="header-left" id="main-header-left">
+        <button class="icon-btn" id="btn-open-slideshow" title="Diaporama aléatoire">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </button>
+      </div>
+      <div class="header-title" id="main-header-title">Dossiers</div>
+      <div class="header-right" id="main-header-right">
+        <button class="icon-btn" id="btn-new-folder" title="Nouveau dossier">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Views -->
+    <div class="views-container">
+      <!-- TAB 1: FOLDERS -->
+      <div class="view-page active" id="view-folders">
+        <div class="folders-grid" id="folders-grid"></div>
+        <div class="empty-state" id="folders-empty" style="display:none;">
+          Aucun dossier.<br>Appuyez sur <b>+</b> en haut à droite pour créer votre premier dossier.
+        </div>
+      </div>
+
+      <!-- TAB 2: REDDIT -->
+      <div class="view-page" id="view-reddit">
+        <div class="reddit-controls">
+          <div class="reddit-search-row">
+            <input type="text" id="reddit-search-input" class="search-input" placeholder="Subreddit (ex: wallpaper) ou recherche..." />
+            <button class="icon-btn" id="btn-reddit-go" style="width:42px;height:42px;border-radius:12px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
+          </div>
+          <div class="sub-chips" id="reddit-sub-chips"></div>
+        </div>
+        <div class="reddit-feed" id="reddit-feed"></div>
+        <div id="reddit-loader" class="spinner" style="display:none;"></div>
+        <button class="secondary-btn" id="btn-reddit-more" style="display:none;margin-top:14px;">Charger la suite</button>
+      </div>
+
+      <!-- TAB 3: APPS HTML -->
+      <div class="view-page" id="view-html">
+        <div class="html-list" id="html-list"></div>
+        <div class="empty-state" id="html-empty" style="display:none;">
+          Aucune application HTML enregistrée.<br>Appuyez sur <b>+</b> en haut à droite pour importer un fichier <code>.html</code>.
+        </div>
+        <input type="file" id="html-file-input" accept=".html,.htm,text/html" multiple style="display:none;" />
+      </div>
+
+      <!-- TAB 4: SETTINGS -->
+      <div class="view-page" id="view-settings">
+        <div class="settings-group-title">Sécurité</div>
+        <div class="settings-group">
+          <div class="settings-row" id="btn-change-pin">
+            <div class="settings-row-left">
+              <div class="settings-badge" style="background:#0a84ff;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <span>Modifier le code PIN</span>
+            </div>
+            <span style="color:var(--text-secondary);">›</span>
+          </div>
+          <div class="settings-row" id="btn-lock-now">
+            <div class="settings-row-left">
+              <div class="settings-badge" style="background:#5e5ce6;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+              <span>Verrouiller maintenant</span>
+            </div>
+            <span style="color:var(--text-secondary);">›</span>
+          </div>
+        </div>
+
+        <div class="settings-group-title">Sauvegarde & Transfert (ZIP)</div>
+        <div class="settings-group">
+          <div class="settings-row" id="btn-export-zip">
+            <div class="settings-row-left">
+              <div class="settings-badge" style="background:#30d158;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <div>
+                <div>Exporter tout en ZIP</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Conserve tous les dossiers et médias</div>
+              </div>
+            </div>
+            <span style="color:var(--text-secondary);">›</span>
+          </div>
+
+          <div class="settings-row" id="btn-import-zip">
+            <div class="settings-row-left">
+              <div class="settings-badge" style="background:#ff9f0a;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </div>
+              <div>
+                <div>Importer un fichier ZIP</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Recrée automatiquement les dossiers</div>
+              </div>
+            </div>
+            <span style="color:var(--text-secondary);">›</span>
+          </div>
+          <input type="file" id="zip-file-input" accept=".zip,application/zip" style="display:none;" />
+        </div>
+
+        <div class="settings-group-title">Stockage local</div>
+        <div class="settings-group">
+          <div class="settings-row" style="cursor:default;">
+            <span style="color:var(--text-secondary);">Contenu enregistré</span>
+            <span id="storage-stats" style="font-weight:600;">Calcul...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="tab-bar">
+      <button class="tab-item active" data-tab="folders">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Dossiers</span>
+      </button>
+      <button class="tab-item" data-tab="reddit">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+          <line x1="9" y1="9" x2="9.01" y2="9"></line>
+          <line x1="15" y1="9" x2="15.01" y2="9"></line>
+        </svg>
+        <span>Reddit</span>
+      </button>
+      <button class="tab-item" data-tab="html">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+        <span>Apps HTML</span>
+      </button>
+      <button class="tab-item" data-tab="settings">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Réglages</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= FOLDER DETAIL VIEW ================= -->
+  <div id="folder-detail-view">
+    <header class="app-header">
+      <div class="header-left">
+        <button class="text-btn" id="btn-back-folders">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>Retour</span>
+        </button>
+      </div>
+      <div class="header-title" id="detail-folder-title">Dossier</div>
+      <div class="header-right" id="detail-header-right">
+        <button class="icon-btn" id="btn-import-media" title="Importer photos/vidéos">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="media-grid-scroll" id="media-grid-scroll">
+      <div class="media-grid" id="media-grid"></div>
+      <div class="empty-state" id="media-empty" style="display:none;">
+        Dossier vide.<br>Appuyez sur <b>+</b> en haut à droite pour importer des photos ou des vidéos.
+      </div>
+    </div>
+
+    <input type="file" id="media-file-input" accept="image/*,video/*" multiple style="display:none;" />
+
+    <!-- Multi-selection Action Bar -->
+    <div class="selection-bar" id="selection-bar">
+      <button class="sel-action-btn" id="sel-move">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Déplacer</span>
+      </button>
+      <button class="sel-action-btn" id="sel-copy">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span>Copier</span>
+      </button>
+      <button class="sel-action-btn danger" id="sel-delete">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        <span>Supprimer</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= FULLSCREEN VIEWER ================= -->
+  <div id="media-viewer">
+    <div class="viewer-topbar" id="viewer-topbar">
+      <button class="icon-btn" id="btn-close-viewer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div style="font-size:13px;color:var(--text-secondary);" id="viewer-counter">1 / 1</div>
+      <button class="icon-btn" id="btn-viewer-options">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="2"></circle>
+          <circle cx="12" cy="12" r="2"></circle>
+          <circle cx="12" cy="19" r="2"></circle>
+        </svg>
+      </button>
+    </div>
+
+    <div class="viewer-stage" id="viewer-stage">
+      <img id="viewer-img" alt="" />
+      <div id="viewer-video-wrapper">
+        <video id="viewer-video" playsinline webkit-playsinline></video>
+        <div class="custom-video-controls" id="custom-video-controls">
+          <button class="icon-btn" id="btn-vid-playpause" style="width:32px;height:32px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="vid-play-icon">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+          </button>
+          <input type="range" class="video-scrubber" id="vid-scrubber" min="0" max="100" value="0" step="0.1" />
+          <div class="video-time" id="vid-time">0:00 / 0:00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SLIDESHOW PLAYER ================= -->
+  <div id="slideshow-player">
+    <div class="story-bars" id="story-bars"></div>
+    <div class="story-header">
+      <div class="story-folder-pill" id="story-folder-label">Dossier</div>
+      <button class="icon-btn" id="btn-close-slideshow" style="background:rgba(0,0,0,0.5);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="story-content" id="story-content">
+      <img id="story-img" style="display:none;" />
+      <video id="story-video" playsinline webkit-playsinline style="display:none;"></video>
+      <div class="story-tap-left" id="story-tap-left"></div>
+      <div class="story-tap-right" id="story-tap-right"></div>
+    </div>
+  </div>
+
+  <!-- ================= HTML FULLSCREEN RUNNER ================= -->
+  <div id="html-runner-modal">
+    <button class="html-exit-pill" id="btn-close-html-runner" title="Fermer l'application HTML">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <iframe id="html-sandbox-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
+  </div>
+
+  <!-- ================= BOTTOM SHEET MODAL ================= -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="sheet-box" id="sheet-box"></div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. SECURITY & PIN HASHING (Code par défaut: 0507 - jamais écrit en clair)
+       ========================================================================== */
+    const DEFAULT_PIN_HASH = "e6163003c3298f6d242a8401e565e2d531845d05a7d6a0a871b27848367730c0"; // SHA-256("vault_salt_0507")
+    const STORAGE_PIN_KEY = "vault_pin_hash_v1";
+
+    async function hashPin(pin) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode("vault_salt_" + pin);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function getStoredPinHash() {
+      return localStorage.getItem(STORAGE_PIN_KEY) || DEFAULT_PIN_HASH;
+    }
+
+    /* ==========================================================================
+       2. INDEXEDDB DATABASE ENGINE (Gigaoctets de stockage local)
+       ========================================================================== */
+    const DB_NAME = "VaultProDB";
+    const DB_VERSION = 1;
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains("folders")) {
+            d.createObjectStore("folders", { keyPath: "id" });
+          }
+          if (!d.objectStoreNames.contains("media")) {
+            const mStore = d.createObjectStore("media", { keyPath: "id" });
+            mStore.createIndex("folderId", "folderId", { unique: false });
+          }
+          if (!d.objectStoreNames.contains("htmlApps")) {
+            d.createObjectStore("htmlApps", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbPut(storeName, item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve(item);
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetMediaByFolder(folderId) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("media", "readonly");
+        const idx = tx.objectStore("media").index("folderId");
+        const req = idx.getAll(folderId);
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbDelete(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    /* ==========================================================================
+       3. UTILITIES & TOAST
+       ========================================================================== */
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function formatDuration(sec) {
+      if (!sec || isNaN(sec)) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s.toString().padStart(2, "0")}`;
+    }
+
+    // Génère une miniature statique propre pour les photos et la 1ère frame des vidéos
+    function generateThumbnail(blob, type) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(blob);
+        if (type.startsWith("image/")) {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const size = 400;
+            const scale = Math.min(size / img.width, size / img.height, 1);
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: 0 }), "image/jpeg", 0.82);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve({ thumbBlob: blob, duration: 0 });
+          };
+          img.src = url;
+        } else {
+          const video = document.createElement("video");
+          video.preload = "metadata";
+          video.muted = true;
+          video.playsInline = true;
+          video.onloadeddata = () => {
+            video.currentTime = Math.min(0.2, (video.duration || 1) / 2);
+          };
+          video.onseeked = () => {
+            const canvas = document.createElement("canvas");
+            const size = 400;
+            const scale = Math.min(size / (video.videoWidth || 400), size / (video.videoHeight || 400), 1);
+            canvas.width = Math.max(1, Math.round((video.videoWidth || 400) * scale));
+            canvas.height = Math.max(1, Math.round((video.videoHeight || 400) * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dur = video.duration || 0;
+            URL.revokeObjectURL(url);
+            canvas.toBlob((thumbBlob) => resolve({ thumbBlob, duration: dur }), "image/jpeg", 0.8);
+          };
+          video.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve({ thumbBlob: null, duration: 0 });
+          };
+          video.src = url;
+        }
+      });
+    }
+
+    /* ==========================================================================
+       4. LOCK SCREEN CONTROLLER & AUTO-LOCK ON BACKGROUND
+       ========================================================================== */
+    let currentPinInput = "";
+    let pinMode = "unlock"; // "unlock" | "verify_old" | "new_1" | "new_2"
+    let tempNewPin = "";
+
+    const lockScreen = document.getElementById("lock-screen");
+    const appShell = document.getElementById("app-shell");
+    const pinDots = document.querySelectorAll(".pin-dot");
+    const pinDotsContainer = document.getElementById("pin-dots");
+    const lockPrompt = document.getElementById("lock-prompt");
+
+    function updatePinDots() {
+      pinDots.forEach((dot, idx) => {
+        dot.classList.toggle("filled", idx < currentPinInput.length);
+      });
+    }
+
+    function lockApp(mode = "unlock", promptText = "Entrez le code") {
+      pinMode = mode;
+      currentPinInput = "";
+      updatePinDots();
+      lockPrompt.textContent = promptText;
+      lockScreen.classList.remove("unlocked");
+      appShell.classList.remove("visible");
+      // Fermer les lecteurs actifs par sécurité
+      closeSlideshow();
+      closeViewer();
+    }
+
+    // Reverrouillage automatique dès qu'on quitte ou ferme l'application
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && pinMode === "unlock") {
+        lockApp("unlock", "Entrez le code");
+      }
+    });
+
+    document.getElementById("keypad").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".key-btn");
+      if (!btn) return;
+
+      if (btn.id === "key-del") {
+        currentPinInput = currentPinInput.slice(0, -1);
+        updatePinDots();
+        return;
+      }
+
+      const digit = btn.dataset.key;
+      if (!digit || currentPinInput.length >= 4) return;
+
+      currentPinInput += digit;
+      updatePinDots();
+
+      if (currentPinInput.length === 4) {
+        const enteredHash = await hashPin(currentPinInput);
+
+        if (pinMode === "unlock") {
+          if (enteredHash === getStoredPinHash()) {
+            setTimeout(() => {
+              lockScreen.classList.add("unlocked");
+              appShell.classList.add("visible");
+              currentPinInput = "";
+              updatePinDots();
+            }, 100);
+          } else {
+            triggerPinError();
+          }
+        } else if (pinMode === "verify_old") {
+          if (enteredHash === getStoredPinHash()) {
+            currentPinInput = "";
+            updatePinDots();
+            pinMode = "new_1";
+            lockPrompt.textContent = "Nouveau code PIN";
+          } else {
+            triggerPinError();
+          }
+        } else if (pinMode === "new_1") {
+          tempNewPin = currentPinInput;
+          currentPinInput = "";
+          updatePinDots();
+          pinMode = "new_2";
+          lockPrompt.textContent = "Confirmez le nouveau code";
+        } else if (pinMode === "new_2") {
+          if (currentPinInput === tempNewPin) {
+            const newHash = await hashPin(currentPinInput);
+            localStorage.setItem(STORAGE_PIN_KEY, newHash);
+            tempNewPin = "";
+            currentPinInput = "";
+            updatePinDots();
+            pinMode = "unlock";
+            lockScreen.classList.add("unlocked");
+            appShell.classList.add("visible");
+            showToast("Code PIN modifié avec succès");
+          } else {
+            triggerPinError("Les codes ne correspondent pas");
+            pinMode = "new_1";
+            lockPrompt.textContent = "Nouveau code PIN";
+          }
+        }
+      }
+    });
+
+    function triggerPinError(customMsg) {
+      pinDotsContainer.classList.add("shake");
+      if (customMsg) showToast(customMsg);
+      setTimeout(() => {
+        pinDotsContainer.classList.remove("shake");
+        currentPinInput = "";
+        updatePinDots();
+      }, 400);
+    }
+
+    /* ==========================================================================
+       5. NAVIGATION & TABS
+       ========================================================================== */
+    let activeTab = "folders";
+    const tabItems = document.querySelectorAll(".tab-item");
+    const viewPages = document.querySelectorAll(".view-page");
+    const headerTitle = document.getElementById("main-header-title");
+    const headerLeft = document.getElementById("main-header-left");
+    const headerRight = document.getElementById("main-header-right");
+
+    tabItems.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        if (target === activeTab) return;
+        activeTab = target;
+
+        tabItems.forEach(t => t.classList.toggle("active", t.dataset.tab === target));
+        viewPages.forEach(v => v.classList.toggle("active", v.id === `view-${target}`));
+
+        updateMainHeader();
+        if (target === "settings") updateStorageStats();
+        if (target === "reddit" && document.getElementById("reddit-feed").children.length === 0) {
+          loadRedditFeed(true);
+        }
+      });
+    });
+
+    function updateMainHeader() {
+      if (activeTab === "folders") {
+        headerTitle.textContent = "Dossiers";
+        headerLeft.innerHTML = `
+          <button class="icon-btn" id="btn-open-slideshow" title="Diaporama aléatoire">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          </button>`;
+        headerRight.innerHTML = `
+          <button class="icon-btn" id="btn-new-folder" title="Nouveau dossier">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>`;
+        document.getElementById("btn-open-slideshow").onclick = openSlideshowSetup;
+        document.getElementById("btn-new-folder").onclick = promptCreateFolder;
+      } else if (activeTab === "reddit") {
+        headerTitle.textContent = "Reddit";
+        headerLeft.innerHTML = "";
+        headerRight.innerHTML = `
+          <button class="icon-btn" id="btn-manage-subs" title="Mes subreddits">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>`;
+        document.getElementById("btn-manage-subs").onclick = openManageSubredditsModal;
+      } else if (activeTab === "html") {
+        headerTitle.textContent = "Apps HTML";
+        headerLeft.innerHTML = "";
+        headerRight.innerHTML = `
+          <button class="icon-btn" id="btn-import-html" title="Importer HTML">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>`;
+        document.getElementById("btn-import-html").onclick = () => document.getElementById("html-file-input").click();
+      } else if (activeTab === "settings") {
+        headerTitle.textContent = "Réglages";
+        headerLeft.innerHTML = "";
+        headerRight.innerHTML = "";
+      }
+    }
+
+    /* ==========================================================================
+       6. FOLDERS & MEDIA MANAGEMENT
+       ========================================================================== */
+    let foldersCache = [];
+    let currentFolderId = null;
+    let currentFolderMedia = [];
+    let activeObjectUrls = [];
+
+    function revokeTempUrls() {
+      activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
+      activeObjectUrls = [];
+    }
+
+    async function renderFolders() {
+      foldersCache = await dbGetAll("folders");
+      foldersCache.sort((a, b) => a.createdAt - b.createdAt);
+      const allMedia = await dbGetAll("media");
+
+      const grid = document.getElementById("folders-grid");
+      const empty = document.getElementById("folders-empty");
+      grid.innerHTML = "";
+
+      if (foldersCache.length === 0) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      for (const folder of foldersCache) {
+        const items = allMedia.filter(m => m.folderId === folder.id);
+        let coverMedia = null;
+        if (folder.coverMediaId) {
+          coverMedia = items.find(m => m.id === folder.coverMediaId);
+        }
+        if (!coverMedia && items.length > 0) {
+          coverMedia = items[items.length - 1];
+        }
+
+        const card = document.createElement("div");
+        card.className = "folder-card";
+
+        let coverHtml = `
+          <div class="folder-cover-empty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>`;
+
+        if (coverMedia && (coverMedia.thumbBlob || coverMedia.blob)) {
+          const url = URL.createObjectURL(coverMedia.thumbBlob || coverMedia.blob);
+          activeObjectUrls.push(url);
+          coverHtml = `<img src="${url}" alt="" />`;
+        }
+
+        card.innerHTML = `
+          <div class="folder-cover">
+            ${coverHtml}
+            <button class="folder-menu-btn" data-fid="${folder.id}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="5" r="2"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+                <circle cx="12" cy="19" r="2"></circle>
+              </svg>
+            </button>
+          </div>
+          <div class="folder-meta">
+            <div class="folder-name">${escapeHtml(folder.name)}</div>
+            <div class="folder-count">${items.length} élément${items.length > 1 ? "s" : ""}</div>
+          </div>
+        `;
+
+        card.querySelector(".folder-menu-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          openFolderOptionsModal(folder);
+        });
+
+        card.addEventListener("click", () => openFolderDetail(folder.id));
+        grid.appendChild(card);
+      }
+    }
+
+    function promptCreateFolder() {
+      openSheet(`
+        <div class="sheet-title">Nouveau dossier</div>
+        <input type="text" id="new-folder-name" class="search-input" style="width:100%;" placeholder="Nom du dossier (ex: Dossier 1)" autofocus />
+        <button class="primary-btn" id="confirm-create-folder">Créer</button>
+        <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
+      `);
+      setTimeout(() => document.getElementById("new-folder-name").focus(), 100);
+      document.getElementById("confirm-create-folder").onclick = async () => {
+        const name = document.getElementById("new-folder-name").value.trim();
+        if (!name) return;
+        await dbPut("folders", {
+          id: uid(),
+          name,
+          coverMediaId: null,
+          createdAt: Date.now()
+        });
+        closeSheet();
+        renderFolders();
+        showToast("Dossier créé");
+      };
+    }
+
+    function openFolderOptionsModal(folder) {
+      openSheet(`
+        <div class="sheet-title">${escapeHtml(folder.name)}</div>
+        <button class="secondary-btn" id="opt-rename-folder">Renommer le dossier</button>
+        <button class="secondary-btn" style="color:var(--danger);" id="opt-delete-folder">Supprimer le dossier</button>
+        <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
+      `);
+
+      document.getElementById("opt-rename-folder").onclick = () => {
+        openSheet(`
+          <div class="sheet-title">Renommer</div>
+          <input type="text" id="rename-folder-input" class="search-input" style="width:100%;" value="${escapeHtml(folder.name)}" />
+          <button class="primary-btn" id="confirm-rename-folder">Enregistrer</button>
+          <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
+        `);
+        document.getElementById("confirm-rename-folder").onclick = async () => {
+          const newName = document.getElementById("rename-folder-input").value.trim();
+          if (!newName) return;
+          folder.name = newName;
+          await dbPut("folders", folder);
+          closeSheet();
+          renderFolders();
+          showToast("Dossier renommé");
+        };
+      };
+
+      document.getElementById("opt-delete-folder").onclick = async () => {
+        const media = await dbGetMediaByFolder(folder.id);
+        for (const m of media) await dbDelete("media", m.id);
+        await dbDelete("folders", folder.id);
+        closeSheet();
+        renderFolders();
+        showToast("Dossier supprimé");
+      };
+    }
+
+    /* ================= FOLDER DETAIL & SELECTION MODE ================= */
+    const folderDetailView = document.getElementById("folder-detail-view");
+    let isSelectionMode = false;
+    let selectedMediaIds = new Set();
+
+    async function openFolderDetail(folderId) {
+      currentFolderId = folderId;
+      exitSelectionMode();
+      const folder = foldersCache.find(f => f.id === folderId);
+      document.getElementById("detail-folder-title").textContent = folder ? folder.name : "Dossier";
+      folderDetailView.classList.add("open");
+      await renderFolderMedia();
+    }
+
+    function closeFolderDetail() {
+      exitSelectionMode();
+      folderDetailView.classList.remove("open");
+      currentFolderId = null;
+      renderFolders();
+    }
+
+    document.getElementById("btn-back-folders").onclick = closeFolderDetail;
+
+    // Geste iPhone : Swipe depuis le bord gauche (x < 32px) pour fermer le dossier
+    let edgeSwipeStartX = 0;
+    let edgeSwipeStartY = 0;
+    let isEdgeSwiping = false;
+
+    folderDetailView.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      if (t.clientX <= 32) {
+        edgeSwipeStartX = t.clientX;
+        edgeSwipeStartY = t.clientY;
+        isEdgeSwiping = true;
+        folderDetailView.style.transition = "none";
+      } else {
+        isEdgeSwiping = false;
+      }
+    }, { passive: true });
+
+    folderDetailView.addEventListener("touchmove", (e) => {
+      if (!isEdgeSwiping) return;
+      const t = e.touches[0];
+      const dx = t.clientX - edgeSwipeStartX;
+      const dy = Math.abs(t.clientY - edgeSwipeStartY);
+      if (dx > 0 && dy < 80) {
+        folderDetailView.style.transform = `translateX(${dx}px)`;
+      }
+    }, { passive: true });
+
+    folderDetailView.addEventListener("touchend", (e) => {
+      if (!isEdgeSwiping) return;
+      isEdgeSwiping = false;
+      folderDetailView.style.transition = "transform 0.26s cubic-bezier(0.25, 1, 0.5, 1)";
+      const endX = e.changedTouches[0].clientX;
+      if (endX - edgeSwipeStartX > 100) {
+        folderDetailView.style.transform = "";
+        closeFolderDetail();
+      } else {
+        folderDetailView.style.transform = "translateX(0)";
+      }
+    });
+
+    async function renderFolderMedia() {
+      currentFolderMedia = await dbGetMediaByFolder(currentFolderId);
+      currentFolderMedia.sort((a, b) => a.createdAt - b.createdAt);
+
+      const grid = document.getElementById("media-grid");
+      const empty = document.getElementById("media-empty");
+      grid.innerHTML = "";
+
+      if (currentFolderMedia.length === 0) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      currentFolderMedia.forEach((item, index) => {
+        const cell = document.createElement("div");
+        cell.className = "media-thumb";
+        if (selectedMediaIds.has(item.id)) cell.classList.add("selected");
+
+        const thumbUrl = URL.createObjectURL(item.thumbBlob || item.blob);
+        activeObjectUrls.push(thumbUrl);
+
+        const isVideo = item.type.startsWith("video/");
+        cell.innerHTML = `
+          <img src="${thumbUrl}" loading="lazy" alt="" />
+          ${isVideo ? `<div class="video-badge">▶ ${formatDuration(item.duration)}</div>` : ""}
+          <div class="select-check">✓</div>
+        `;
+
+        // Gestion stricte : différencier le scroll vertical du tap court et de l'appui long (1s)
+        let pressTimer = null;
+        let startX = 0;
+        let startY = 0;
+        let moved = false;
+        let longPressed = false;
+
+        cell.addEventListener("touchstart", (e) => {
+          const t = e.touches[0];
+          startX = t.clientX;
+          startY = t.clientY;
+          moved = false;
+          longPressed = false;
+
+          pressTimer = setTimeout(() => {
+            if (!moved) {
+              longPressed = true;
+              if (navigator.vibrate) navigator.vibrate(25);
+              enterSelectionMode(item.id);
+            }
+          }, 650);
+        }, { passive: true });
+
+        cell.addEventListener("touchmove", (e) => {
+          const t = e.touches[0];
+          if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
+            moved = true;
+            clearTimeout(pressTimer);
+          }
+        }, { passive: true });
+
+        cell.addEventListener("touchend", (e) => {
+          clearTimeout(pressTimer);
+          if (moved || longPressed) return;
+          e.preventDefault();
+          if (isSelectionMode) {
+            toggleMediaSelection(item.id, cell);
+          } else {
+            openViewer(index);
+          }
+        });
+
+        // Support clic souris desktop
+        cell.addEventListener("click", (e) => {
+          if (e.detail === 0) return;
+          if (isSelectionMode) {
+            toggleMediaSelection(item.id, cell);
+          } else {
+            openViewer(index);
+          }
+        });
+
+        grid.appendChild(cell);
+      });
+    }
+
+    function enterSelectionMode(firstId) {
+      isSelectionMode = true;
+      selectedMediaIds.clear();
+      if (firstId) selectedMediaIds.add(firstId);
+      document.getElementById("media-grid").classList.add("selection-mode");
+      document.getElementById("selection-bar").classList.add("visible");
+      document.getElementById("detail-header-right").innerHTML = `
+        <button class="text-btn" id="btn-cancel-selection">Annuler</button>
+      `;
+      document.getElementById("btn-cancel-selection").onclick = exitSelectionMode;
+      renderFolderMedia();
+    }
+
+    function exitSelectionMode() {
+      isSelectionMode = false;
+      selectedMediaIds.clear();
+      document.getElementById("media-grid").classList.remove("selection-mode");
+      document.getElementById("selection-bar").classList.remove("visible");
+      document.getElementById("detail-header-right").innerHTML = `
+        <button class="icon-btn" id="btn-import-media" title="Importer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+      `;
+      document.getElementById("btn-import-media").onclick = () => document.getElementById("media-file-input").click();
+      if (currentFolderId) renderFolderMedia();
+    }
+
+    function toggleMediaSelection(id, cellEl) {
+      if (selectedMediaIds.has(id)) {
+        selectedMediaIds.delete(id);
+        cellEl.classList.remove("selected");
+      } else {
+        selectedMediaIds.add(id);
+        cellEl.classList.add("selected");
+      }
+    }
+
+    // Import Photos / Vidéos depuis l'iPhone
+    document.getElementById("btn-import-media").onclick = () => document.getElementById("media-file-input").click();
+
+    document.getElementById("media-file-input").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !currentFolderId) return;
+
+      showToast(`Importation de ${files.length} fichier(s)...`);
+      for (const file of files) {
+        const { thumbBlob, duration } = await generateThumbnail(file, file.type);
+        await dbPut("media", {
+          id: uid(),
+          folderId: currentFolderId,
+          name: file.name,
+          type: file.type,
+          blob: file,
+          thumbBlob,
+          duration,
+          createdAt: Date.now()
+        });
+      }
+      e.target.value = "";
+      await renderFolderMedia();
+      showToast("Importation terminée");
+    });
+
+    // Actions de sélection multiple (Déplacer, Copier, Supprimer)
+    document.getElementById("sel-delete").onclick = async () => {
+      if (selectedMediaIds.size === 0) return;
+      for (const id of selectedMediaIds) {
+        await dbDelete("media", id);
+      }
+      showToast(`${selectedMediaIds.size} élément(s) supprimé(s)`);
+      exitSelectionMode();
+    };
+
+    document.getElementById("sel-move").onclick = () => openTargetFolderPicker("move", Array.from(selectedMediaIds));
+    document.getElementById("sel-copy").onclick = () => openTargetFolderPicker("copy", Array.from(selectedMediaIds));
+
+    async function openTargetFolderPicker(action, mediaIds) {
+      const folders = await dbGetAll("folders");
+      let html = `<div class="sheet-title">${action === "move" ? "Déplacer vers..." : "Copier vers..."}</div>`;
+      folders.forEach(f => {
+        html += `<div class="folder-pick-item" data-target-fid="${f.id}"><span>${escapeHtml(f.name)}</span><span>›</span></div>`;
+      });
+      html += `<button class="secondary-btn" onclick="closeSheet()">Annuler</button>`;
+      openSheet(html);
+
+      document.querySelectorAll("[data-target-fid]").forEach(el => {
+        el.onclick = async () => {
+          const targetFid = el.dataset.targetFid;
+          for (const id of mediaIds) {
+            const item = currentFolderMedia.find(m => m.id === id);
+            if (!item) continue;
+            if (action === "move") {
+              item.folderId = targetFid;
+              await dbPut("media", item);
+            } else {
+              await dbPut("media", {
+                ...item,
+                id: uid(),
+                folderId: targetFid,
+                createdAt: Date.now()
+              });
+            }
+          }
+          closeSheet();
+          if (isSelectionMode) exitSelectionMode();
+          else {
+            closeViewer();
+            renderFolderMedia();
+          }
+          showToast(action === "move" ? "Déplacé" : "Copié");
+        };
+      });
+    }
+
+    /* ==========================================================================
+       7. FULLSCREEN MEDIA VIEWER (ZOOM PINCH + SWIPE DOWN TO CLOSE + VIDEO SCRUB)
+       ========================================================================== */
+    const mediaViewer = document.getElementById("media-viewer");
+    const viewerImg = document.getElementById("viewer-img");
+    const viewerVideoWrapper = document.getElementById("viewer-video-wrapper");
+    const viewerVideo = document.getElementById("viewer-video");
+    const vidScrubber = document.getElementById("vid-scrubber");
+    const vidTime = document.getElementById("vid-time");
+    let viewerIndex = 0;
+    let currentViewerUrl = null;
+
+    // Variables de zoom & gestes
+    let imgScale = 1;
+    let imgPosX = 0;
+    let imgPosY = 0;
+    let initialPinchDist = 0;
+    let initialScale = 1;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let isDraggingImg = false;
+    let viewerSwipeY = 0;
+
+    function openViewer(index) {
+      viewerIndex = index;
+      mediaViewer.classList.add("open");
+      loadViewerMedia();
+    }
+
+    function closeViewer() {
+      mediaViewer.classList.remove("open");
+      viewerVideo.pause();
+      viewerVideo.src = "";
+      if (currentViewerUrl) {
+        URL.revokeObjectURL(currentViewerUrl);
+        currentViewerUrl = null;
+      }
+      resetImageTransform();
+    }
+
+    function resetImageTransform() {
+      imgScale = 1;
+      imgPosX = 0;
+      imgPosY = 0;
+      viewerImg.style.transform = "translate3d(0,0,0) scale(1)";
+      mediaViewer.style.transform = "translateY(0)";
+    }
+
+    function loadViewerMedia() {
+      resetImageTransform();
+      if (currentViewerUrl) URL.revokeObjectURL(currentViewerUrl);
+
+      const item = currentFolderMedia[viewerIndex];
+      if (!item) return;
+
+      document.getElementById("viewer-counter").textContent = `${viewerIndex + 1} / ${currentFolderMedia.length}`;
+      currentViewerUrl = URL.createObjectURL(item.blob);
+
+      if (item.type.startsWith("video/")) {
+        viewerImg.style.display = "none";
+        viewerVideoWrapper.style.display = "flex";
+        viewerVideo.src = currentViewerUrl;
+        viewerVideo.play().catch(() => {});
+        updatePlayPauseIcon(false);
+      } else {
+        viewerVideo.pause();
+        viewerVideoWrapper.style.display = "none";
+        viewerImg.style.display = "block";
+        viewerImg.src = currentViewerUrl;
+      }
+    }
+
+    document.getElementById("btn-close-viewer").onclick = closeViewer;
+
+    // Contrôles vidéo personnalisés
+    function updatePlayPauseIcon(isPaused) {
+      document.getElementById("vid-play-icon").innerHTML = isPaused
+        ? `<polygon points="5 3 19 12 5 21 5 3"></polygon>`
+        : `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+    }
+
+    document.getElementById("btn-vid-playpause").onclick = () => {
+      if (viewerVideo.paused) {
+        viewerVideo.play();
+        updatePlayPauseIcon(false);
+      } else {
+        viewerVideo.pause();
+        updatePlayPauseIcon(true);
+      }
+    };
+
+    viewerVideo.ontimeupdate = () => {
+      if (!viewerVideo.duration) return;
+      vidScrubber.value = (viewerVideo.currentTime / viewerVideo.duration) * 100;
+      vidTime.textContent = `${formatDuration(viewerVideo.currentTime)} / ${formatDuration(viewerVideo.duration)}`;
+    };
+
+    vidScrubber.oninput = () => {
+      if (!viewerVideo.duration) return;
+      viewerVideo.currentTime = (vidScrubber.value / 100) * viewerVideo.duration;
+    };
+
+    // Gestes tactiles dans la visionneuse (Pinch-to-zoom, Double-tap, Swipe bas pour fermer, Swipe gauche/droite pour suivant/précédent)
+    const viewerStage = document.getElementById("viewer-stage");
+    let lastTapTime = 0;
+
+    viewerStage.addEventListener("touchstart", (e) => {
+      if (e.target.closest(".custom-video-controls")) return;
+
+      if (e.touches.length === 2 && viewerImg.style.display === "block") {
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        initialScale = imgScale;
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapTime < 280 && viewerImg.style.display === "block") {
+          // Double tap zoom
+          if (imgScale > 1) {
+            resetImageTransform();
+          } else {
+            imgScale = 2.5;
+            viewerImg.style.transform = `translate3d(0,0,0) scale(2.5)`;
+          }
+        }
+        lastTapTime = now;
+
+        dragStartX = e.touches[0].clientX - imgPosX;
+        dragStartY = e.touches[0].clientY - imgPosY;
+        viewerSwipeY = e.touches[0].clientY;
+        isDraggingImg = true;
+      }
+    }, { passive: true });
+
+    viewerStage.addEventListener("touchmove", (e) => {
+      if (e.target.closest(".custom-video-controls")) return;
+
+      if (e.touches.length === 2 && viewerImg.style.display === "block") {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        imgScale = Math.min(Math.max(1, initialScale * (dist / initialPinchDist)), 5);
+        viewerImg.style.transform = `translate3d(${imgPosX}px, ${imgPosY}px, 0) scale(${imgScale})`;
+      } else if (e.touches.length === 1 && isDraggingImg) {
+        if (imgScale > 1 && viewerImg.style.display === "block") {
+          imgPosX = e.touches[0].clientX - dragStartX;
+          imgPosY = e.touches[0].clientY - dragStartY;
+          viewerImg.style.transform = `translate3d(${imgPosX}px, ${imgPosY}px, 0) scale(${imgScale})`;
+        } else {
+          const dy = e.touches[0].clientY - viewerSwipeY;
+          if (dy > 0) {
+            mediaViewer.style.transform = `translateY(${dy}px)`;
+          }
+        }
+      }
+    }, { passive: true });
+
+    viewerStage.addEventListener("touchend", (e) => {
+      if (!isDraggingImg) return;
+      isDraggingImg = false;
+
+      if (imgScale <= 1) {
+        const endY = e.changedTouches[0].clientY;
+        const endX = e.changedTouches[0].clientX;
+        const dy = endY - viewerSwipeY;
+        const dx = endX - dragStartX;
+
+        if (dy > 110) {
+          closeViewer();
+          return;
+        }
+        mediaViewer.style.transform = "translateY(0)";
+
+        // Navigation photo suivante/précédente par swipe horizontal
+        if (Math.abs(dx) > 65 && Math.abs(dy) < 60) {
+          if (dx < 0 && viewerIndex < currentFolderMedia.length - 1) {
+            viewerIndex++;
+            loadViewerMedia();
+          } else if (dx > 0 && viewerIndex > 0) {
+            viewerIndex--;
+            loadViewerMedia();
+          }
+        }
+      }
+    });
+
+    // Options individuelles sur un média ouvert (Déplacer, Copier, Définir comme couverture, Supprimer)
+    document.getElementById("btn-viewer-options").onclick = () => {
+      const item = currentFolderMedia[viewerIndex];
+      if (!item) return;
+      openSheet(`
+        <div class="sheet-title">Options du média</div>
+        <button class="secondary-btn" id="vopt-cover">Définir comme couverture du dossier</button>
+        <button class="secondary-btn" id="vopt-move">Déplacer vers un dossier</button>
+        <button class="secondary-btn" id="vopt-copy">Copier vers un dossier</button>
+        <button class="secondary-btn" style="color:var(--danger);" id="vopt-delete">Supprimer définitivement</button>
+        <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
+      `);
+
+      document.getElementById("vopt-cover").onclick = async () => {
+        const folder = foldersCache.find(f => f.id === currentFolderId);
+        if (folder) {
+          folder.coverMediaId = item.id;
+          await dbPut("folders", folder);
+          showToast("Couverture mise à jour");
+        }
+        closeSheet();
+      };
+
+      document.getElementById("vopt-move").onclick = () => openTargetFolderPicker("move", [item.id]);
+      document.getElementById("vopt-copy").onclick = () => openTargetFolderPicker("copy", [item.id]);
+      document.getElementById("vopt-delete").onclick = async () => {
+        await dbDelete("media", item.id);
+        closeSheet();
+        currentFolderMedia.splice(viewerIndex, 1);
+        if (currentFolderMedia.length === 0) {
+          closeViewer();
+        } else {
+          viewerIndex = Math.min(viewerIndex, currentFolderMedia.length - 1);
+          loadViewerMedia();
+        }
+        renderFolderMedia();
+        showToast("Supprimé");
+      };
+    };
+
+    /* ==========================================================================
+       8. RANDOM MULTI-FOLDER SLIDESHOW (STORIES STYLE)
+       ========================================================================== */
+    let slideshowQueue = [];
+    let slideshowIdx = 0;
+    let photoDurationSec = 3;
+    let slideAnimFrame = null;
+    let slideStartTime = 0;
+    let currentSlideUrl = null;
+
+    async function openSlideshowSetup() {
+      const folders = await dbGetAll("folders");
+      if (folders.length === 0) {
+        showToast("Créez d'abord un dossier");
+        return;
+      }
+
+      let html = `<div class="sheet-title">Diaporama aléatoire</div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">Sélectionnez les dossiers à mélanger :</div>`;
+
+      folders.forEach(f => {
+        html += `
+          <div class="folder-pick-item checked" data-slide-fid="${f.id}">
+            <span>${escapeHtml(f.name)}</span>
+            <span class="check-indicator">✓</span>
+          </div>`;
+      });
+
+      html += `
+        <div style="margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:14px;">Durée par photo :</span>
+          <span id="slide-sec-label" style="font-weight:600;color:var(--accent);">3 sec</span>
+        </div>
+        <input type="range" id="slide-sec-range" min="1" max="15" value="3" style="width:100%;margin-bottom:12px;" />
+        <button class="primary-btn" id="btn-launch-slideshow">Lancer le diaporama</button>
+        <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
+      `;
+
+      openSheet(html);
+
+      document.querySelectorAll("[data-slide-fid]").forEach(el => {
+        el.onclick = () => {
+          el.classList.toggle("checked");
+          el.querySelector(".check-indicator").textContent = el.classList.contains("checked") ? "✓" : "";
+        };
+      });
+
+      const range = document.getElementById("slide-sec-range");
+      range.oninput = () => {
+        photoDurationSec = parseInt(range.value, 10);
+        document.getElementById("slide-sec-label").textContent = `${photoDurationSec} sec`;
+      };
+
+      document.getElementById("btn-launch-slideshow").onclick = async () => {
+        const selectedFids = Array.from(document.querySelectorAll("[data-slide-fid].checked")).map(el => el.dataset.slideFid);
+        if (selectedFids.length === 0) {
+          showToast("Sélectionnez au moins un dossier");
+          return;
+        }
+
+        const allMedia = await dbGetAll("media");
+        const pool = allMedia.filter(m => selectedFids.includes(m.folderId));
+        if (pool.length === 0) {
+          showToast("Aucun média dans ces dossiers");
+          return;
+        }
+
+        // Mélange 100% aléatoire (Fisher-Yates Shuffle)
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        slideshowQueue = pool;
+        slideshowIdx = 0;
+        closeSheet();
+        startSlideshowPlayer();
+      };
+    }
+
+    function startSlideshowPlayer() {
+      const player = document.getElementById("slideshow-player");
+      const barsContainer = document.getElementById("story-bars");
+      barsContainer.innerHTML = "";
+
+      // Limiter visuellement à max 30 barres si des centaines de médias
+      const barCount = Math.min(slideshowQueue.length, 30);
+      for (let i = 0; i < barCount; i++) {
+        barsContainer.innerHTML += `<div class="story-bar-track"><div class="story-bar-fill" id="sbar-${i}"></div></div>`;
+      }
+
+      player.classList.add("open");
+      playCurrentSlide();
+    }
+
+    function playCurrentSlide() {
+      cancelAnimationFrame(slideAnimFrame);
+      const storyVideo = document.getElementById("story-video");
+      const storyImg = document.getElementById("story-img");
+      storyVideo.pause();
+      if (currentSlideUrl) URL.revokeObjectURL(currentSlideUrl);
+
+      if (slideshowIdx >= slideshowQueue.length) {
+        closeSlideshow();
+        return;
+      }
+
+      const item = slideshowQueue[slideshowIdx];
+      const folder = foldersCache.find(f => f.id === item.folderId);
+      document.getElementById("story-folder-label").textContent = folder ? folder.name : "";
+
+      // Mise à jour des barres Instagram
+      const barCount = Math.min(slideshowQueue.length, 30);
+      const mappedIdx = slideshowIdx % barCount;
+      for (let i = 0; i < barCount; i++) {
+        const fill = document.getElementById(`sbar-${i}`);
+        if (!fill) continue;
+        if (i < mappedIdx) fill.style.width = "100%";
+        else if (i > mappedIdx) fill.style.width = "0%";
+        else fill.style.width = "0%";
+      }
+
+      const activeBar = document.getElementById(`sbar-${mappedIdx}`);
+      currentSlideUrl = URL.createObjectURL(item.blob);
+
+      if (item.type.startsWith("video/")) {
+        // Lecture complète de la vidéo quelle que soit la durée photo choisie
+        storyImg.style.display = "none";
+        storyVideo.style.display = "block";
+        storyVideo.src = currentSlideUrl;
+        storyVideo.play().catch(() => {});
+
+        storyVideo.ontimeupdate = () => {
+          if (storyVideo.duration && activeBar) {
+            activeBar.style.width = `${(storyVideo.currentTime / storyVideo.duration) * 100}%`;
+          }
+        };
+        storyVideo.onended = () => {
+          slideshowIdx++;
+          playCurrentSlide();
+        };
+      } else {
+        storyVideo.style.display = "none";
+        storyImg.style.display = "block";
+        storyImg.src = currentSlideUrl;
+
+        const durationMs = photoDurationSec * 1000;
+        slideStartTime = performance.now();
+
+        function tick(now) {
+          const elapsed = now - slideStartTime;
+          const pct = Math.min((elapsed / durationMs) * 100, 100);
+          if (activeBar) activeBar.style.width = `${pct}%`;
+          if (elapsed >= durationMs) {
+            slideshowIdx++;
+            playCurrentSlide();
+          } else {
+            slideAnimFrame = requestAnimationFrame(tick);
+          }
+        }
+        slideAnimFrame = requestAnimationFrame(tick);
+      }
+    }
+
+    function closeSlideshow() {
+      cancelAnimationFrame(slideAnimFrame);
+      const storyVideo = document.getElementById("story-video");
+      storyVideo.pause();
+      storyVideo.src = "";
+      if (currentSlideUrl) {
+        URL.revokeObjectURL(currentSlideUrl);
+        currentSlideUrl = null;
+      }
+      document.getElementById("slideshow-player").classList.remove("open");
+    }
+
+    document.getElementById("btn-close-slideshow").onclick = closeSlideshow;
+    document.getElementById("story-tap-left").onclick = () => {
+      if (slideshowIdx > 0) {
+        slideshowIdx--;
+        playCurrentSlide();
+      }
+    };
+    document.getElementById("story-tap-right").onclick = () => {
+      slideshowIdx++;
+      playCurrentSlide();
+    };
+
+    /* ==========================================================================
+       9. INTEGRATED REDDIT CLIENT + FLOATING SAVE TO FOLDER
+       ========================================================================== */
+    const SUBS_STORAGE_KEY = "vault_reddit_subs_v1";
+    let savedSubreddits = JSON.parse(localStorage.getItem(SUBS_STORAGE_KEY) || '["wallpaper","EarthPorn","itookapicture","memes"]');
+    let currentRedditMode = "feed"; // "feed" (tous les subs suivis) | "single" | "search"
+    let currentRedditTarget = "";
+    let redditAfterToken = null;
+
+    function saveSubredditsList() {
+      localStorage.setItem(SUBS_STORAGE_KEY, JSON.stringify(savedSubreddits));
+      renderSubChips();
+    }
+
+    function renderSubChips() {
+      const container = document.getElementById("reddit-sub-chips");
+      container.innerHTML = "";
+
+      // Puce "Mon Fil" (agrège tous les subreddits suivis)
+      const feedChip = document.createElement("div");
+      feedChip.className = "sub-chip" + (currentRedditMode === "feed" ? " active" : "");
+      feedChip.textContent = "Mon Fil (Suivis)";
+      feedChip.onclick = () => {
+        currentRedditMode = "feed";
+        renderSubChips();
+        loadRedditFeed(true);
+      };
+      container.appendChild(feedChip);
+
+      savedSubreddits.forEach(sub => {
+        const chip = document.createElement("div");
+        chip.className = "sub-chip" + (currentRedditMode === "single" && currentRedditTarget.toLowerCase() === sub.toLowerCase() ? " active" : "");
+        chip.textContent = `r/${sub}`;
+        chip.onclick = () => {
+          currentRedditMode = "single";
+          currentRedditTarget = sub;
+          renderSubChips();
+          loadRedditFeed(true);
+        };
+        container.appendChild(chip);
+      });
+    }
+
+    document.getElementById("btn-reddit-go").onclick = () => {
+      const raw = document.getElementById("reddit-search-input").value.trim();
+      if (!raw) return;
+      if (raw.toLowerCase().startsWith("r/")) {
+        currentRedditMode = "single";
+        currentRedditTarget = raw.slice(2);
+      } else if (!raw.includes(" ")) {
+        currentRedditMode = "single";
+        currentRedditTarget = raw;
+      } else {
+        currentRedditMode = "search";
+        currentRedditTarget = raw;
+      }
+      renderSubChips();
+      loadRedditFeed(true);
+    };
+
+    function openManageSubredditsModal() {
+      let html = `
+        <div class="sheet-title">Mes Subreddits suivis</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <input type="text" id="add-sub-input" class="search-input" placeholder="Nom du subreddit (ex: cats)" />
+          <button class="primary-btn" id="btn-confirm-add-sub" style="width:auto;margin:0;padding:0 16px;">Ajouter</button>
+        </div>
+        <div id="subs-manage-list">
+      `;
+      savedSubreddits.forEach(sub => {
+        html += `
+          <div class="folder-pick-item">
+            <span>r/${escapeHtml(sub)}</span>
+            <button class="text-btn" style="color:var(--danger);" data-del-sub="${escapeHtml(sub)}">Retirer</button>
+          </div>`;
+      });
+      html += `</div><button class="secondary-btn" onclick="closeSheet()">Fermer</button>`;
+      openSheet(html);
+
+      document.getElementById("btn-confirm-add-sub").onclick = () => {
+        const val = document.getElementById("add-sub-input").value.trim().replace(/^r\//i, "");
+        if (val && !savedSubreddits.some(s => s.toLowerCase() === val.toLowerCase())) {
+          savedSubreddits.push(val);
+          saveSubredditsList();
+          openManageSubredditsModal();
+          showToast(`r/${val} ajouté`);
+        }
+      };
+
+      document.querySelectorAll("[data-del-sub]").forEach(btn => {
+        btn.onclick = () => {
+          const toDel = btn.dataset.delSub;
+          savedSubreddits = savedSubreddits.filter(s => s !== toDel);
+          saveSubredditsList();
+          openManageSubredditsModal();
+        };
+      });
+    }
+
+    async function loadRedditFeed(reset = false) {
+      const feedEl = document.getElementById("reddit-feed");
+      const loader = document.getElementById("reddit-loader");
+      const moreBtn = document.getElementById("btn-reddit-more");
+
+      if (reset) {
+        feedEl.innerHTML = "";
+        redditAfterToken = null;
+      }
+
+      loader.style.display = "block";
+      moreBtn.style.display = "none";
+
+      try {
+        let url = "";
+        if (currentRedditMode === "feed") {
+          const multi = savedSubreddits.length > 0 ? savedSubreddits.join("+") : "popular";
+          url = `https://www.reddit.com/r/${multi}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+        } else if (currentRedditMode === "single") {
+          url = `https://www.reddit.com/r/${encodeURIComponent(currentRedditTarget)}/hot.json?limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+        } else {
+          url = `https://www.reddit.com/search.json?q=${encodeURIComponent(currentRedditTarget)}&limit=25&raw_json=1${redditAfterToken ? `&after=${redditAfterToken}` : ""}`;
+        }
+
+        const res = await fetch(url);
+        const json = await res.json();
+        redditAfterToken = json.data?.after || null;
+        const posts = json.data?.children || [];
+
+        let renderedCount = 0;
+        for (const child of posts) {
+          const p = child.data;
+          const mediaInfo = extractRedditMedia(p);
+          if (!mediaInfo) continue;
+          renderedCount++;
+
+          const card = document.createElement("div");
+          card.className = "reddit-card";
+
+          const isSub = savedSubreddits.some(s => s.toLowerCase() === p.subreddit.toLowerCase());
+          card.innerHTML = `
+            <div class="reddit-card-header">
+              <span class="reddit-sub-name">r/${escapeHtml(p.subreddit)}</span>
+              <button class="text-btn" style="font-size:12px;" data-quick-sub="${escapeHtml(p.subreddit)}">${isSub ? "✓ Suivi" : "+ Suivre"}</button>
+            </div>
+            <div class="reddit-title">${escapeHtml(p.title)}</div>
+            <div class="reddit-media-box">
+              ${mediaInfo.isVideo
+                ? `<video src="${mediaInfo.url}" controls loop muted playsinline preload="metadata"></video>`
+                : `<img src="${mediaInfo.url}" loading="lazy" alt="" />`
+              }
+              <button class="reddit-save-fab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                </svg>
+                <span>Enregistrer</span>
+              </button>
+            </div>
+          `;
+
+          card.querySelector("[data-quick-sub]").onclick = (e) => {
+            const subName = e.target.dataset.quickSub;
+            if (!savedSubreddits.some(s => s.toLowerCase() === subName.toLowerCase())) {
+              savedSubreddits.push(subName);
+              saveSubredditsList();
+              e.target.textContent = "✓ Suivi";
+              showToast(`Abonné à r/${subName}`);
+            }
+          };
+
+          card.querySelector(".reddit-save-fab").onclick = () => {
+            promptSaveRedditMediaToFolder(mediaInfo);
+          };
+
+          feedEl.appendChild(card);
+        }
+
+        if (renderedCount === 0 && reset) {
+          feedEl.innerHTML = `<div class="empty-state">Aucune image ou vidéo trouvée sur ce flux.</div>`;
+        }
+        if (redditAfterToken) moreBtn.style.display = "block";
+      } catch (err) {
+        feedEl.innerHTML = `<div class="empty-state">Impossible de charger Reddit (vérifiez votre connexion).</div>`;
+      } finally {
+        loader.style.display = "none";
+      }
+    }
+
+    document.getElementById("btn-reddit-more").onclick = () => loadRedditFeed(false);
+
+    function extractRedditMedia(p) {
+      // Vidéo Reddit native
+      if (p.is_video && p.media?.reddit_video?.fallback_url) {
+        return { url: p.media.reddit_video.fallback_url, isVideo: true };
+      }
+      // Preview vidéo MP4 (GIFV / Imgur / Reddit)
+      if (p.preview?.reddit_video_preview?.fallback_url) {
+        return { url: p.preview.reddit_video_preview.fallback_url, isVideo: true };
+      }
+      // Galerie Reddit (prend la 1ère image haute résolution)
+      if (p.is_gallery && p.media_metadata) {
+        const firstKey = Object.keys(p.media_metadata)[0];
+        const meta = p.media_metadata[firstKey];
+        if (meta?.s?.u) {
+          return { url: meta.s.u.replace(/&amp;/g, "&"), isVideo: false };
+        }
+      }
+      // Image directe
+      const u = p.url_overridden_by_dest || p.url || "";
+      if (/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(u)) {
+        return { url: u, isVideo: false };
+      }
+      if (p.preview?.images?.[0]?.source?.url) {
+        return { url: p.preview.images[0].source.url.replace(/&amp;/g, "&"), isVideo: false };
+      }
+      return null;
+    }
+
+    async function promptSaveRedditMediaToFolder(mediaInfo) {
+      const folders = await dbGetAll("folders");
+      if (folders.length === 0) {
+        showToast("Créez d'abord un dossier dans l'onglet Dossiers");
+        return;
+      }
+
+      let html = `<div class="sheet-title">Enregistrer dans quel dossier ?</div>`;
+      folders.forEach(f => {
+        html += `<div class="folder-pick-item" data-rsave-fid="${f.id}"><span>${escapeHtml(f.name)}</span><span>+</span></div>`;
+      });
+      html += `<button class="secondary-btn" onclick="closeSheet()">Annuler</button>`;
+      openSheet(html);
+
+      document.querySelectorAll("[data-rsave-fid]").forEach(el => {
+        el.onclick = async () => {
+          const targetFid = el.dataset.rsaveFid;
+          closeSheet();
+          showToast("Téléchargement en cours...");
+          try {
+            const resp = await fetch(mediaInfo.url);
+            const blob = await resp.blob();
+            const mime = blob.type || (mediaInfo.isVideo ? "video/mp4" : "image/jpeg");
+            const { thumbBlob, duration } = await generateThumbnail(blob, mime);
+            await dbPut("media", {
+              id: uid(),
+              folderId: targetFid,
+              name: `reddit_${Date.now()}.${mediaInfo.isVideo ? "mp4" : "jpg"}`,
+              type: mime,
+              blob,
+              thumbBlob,
+              duration,
+              createdAt: Date.now()
+            });
+            showToast("Enregistré dans le dossier !");
+          } catch (e) {
+            showToast("Erreur réseau lors du téléchargement");
+          }
+        };
+      });
+    }
+
+    /* ==========================================================================
+       10. DEDICATED HTML APPS SECTION (ISOLATED FULLSCREEN RUNNER)
+       ========================================================================== */
+    let currentHtmlBlobUrl = null;
+
+    document.getElementById("html-file-input").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const code = await file.text();
+        await dbPut("htmlApps", {
+          id: uid(),
+          name: file.name.replace(/\.html?$/i, ""),
+          code,
+          size: file.size,
+          createdAt: Date.now()
+        });
+      }
+      e.target.value = "";
+      renderHtmlApps();
+      showToast("Application HTML enregistrée");
+    });
+
+    async function renderHtmlApps() {
+      const apps = await dbGetAll("htmlApps");
+      apps.sort((a, b) => b.createdAt - a.createdAt);
+
+      const list = document.getElementById("html-list");
+      const empty = document.getElementById("html-empty");
+      list.innerHTML = "";
+
+      if (apps.length === 0) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      apps.forEach(app => {
+        const row = document.createElement("div");
+        row.className = "html-item";
+        row.innerHTML = `
+          <div class="html-item-info">
+            <div class="html-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+              </svg>
+            </div>
+            <div style="min-width:0;">
+              <div class="html-item-title">${escapeHtml(app.name)}</div>
+              <div class="html-item-sub">${(app.size / 1024).toFixed(1)} Ko • Toucher pour lancer</div>
+            </div>
+          </div>
+          <button class="icon-btn" data-del-html="${app.id}" style="color:var(--danger);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        `;
+
+        row.querySelector(".html-item-info").onclick = () => launchHtmlApp(app);
+        row.querySelector("[data-del-html]").onclick = async (e) => {
+          e.stopPropagation();
+          await dbDelete("htmlApps", app.id);
+          renderHtmlApps();
+          showToast("App HTML supprimée");
+        };
+
+        list.appendChild(row);
+      });
+    }
+
+    function launchHtmlApp(app) {
+      if (currentHtmlBlobUrl) URL.revokeObjectURL(currentHtmlBlobUrl);
+
+      // Injection propre d'une balise meta viewport et fond sombre par défaut pour éviter tout flou ou débordement
+      let cleanCode = app.code;
+      if (!/name=["']viewport["']/i.test(cleanCode)) {
+        const vpTag = `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">`;
+        cleanCode = cleanCode.includes("<head>")
+          ? cleanCode.replace("<head>", `<head>${vpTag}`)
+          : vpTag + cleanCode;
+      }
+
+      const blob = new Blob([cleanCode], { type: "text/html;charset=utf-8" });
+      currentHtmlBlobUrl = URL.createObjectURL(blob);
+
+      const frame = document.getElementById("html-sandbox-frame");
+      frame.src = currentHtmlBlobUrl;
+      document.getElementById("html-runner-modal").classList.add("open");
+    }
+
+    document.getElementById("btn-close-html-runner").onclick = () => {
+      const frame = document.getElementById("html-sandbox-frame");
+      frame.src = "about:blank";
+      if (currentHtmlBlobUrl) {
+        URL.revokeObjectURL(currentHtmlBlobUrl);
+        currentHtmlBlobUrl = null;
+      }
+      document.getElementById("html-runner-modal").classList.remove("open");
+    };
+
+    /* ==========================================================================
+       11. SETTINGS: CHANGE PIN, ZIP EXPORT & ZIP IMPORT
+       ========================================================================== */
+    document.getElementById("btn-change-pin").onclick = () => {
+      lockApp("verify_old", "Entrez votre code actuel");
+    };
+
+    document.getElementById("btn-lock-now").onclick = () => {
+      lockApp("unlock", "Entrez le code");
+    };
+
+    async function updateStorageStats() {
+      const folders = await dbGetAll("folders");
+      const media = await dbGetAll("media");
+      const htmls = await dbGetAll("htmlApps");
+      document.getElementById("storage-stats").textContent = `${folders.length} dossiers • ${media.length} médias • ${htmls.length} HTML`;
+    }
+
+    // EXPORT ZIP (Recrée exactement l'arborescence Dossier 1/, Dossier 2/, etc.)
+    document.getElementById("btn-export-zip").onclick = async () => {
+      if (typeof JSZip === "undefined") {
+        showToast("Librairie ZIP indisponible hors-ligne");
+        return;
+      }
+      showToast("Préparation de l'archive ZIP...");
+      const zip = new JSZip();
+      const folders = await dbGetAll("folders");
+      const allMedia = await dbGetAll("media");
+
+      for (const folder of folders) {
+        const safeFolderName = folder.name.replace(/[\/\\:*?"<>|]/g, "_");
+        const folderZip = zip.folder(safeFolderName);
+        const items = allMedia.filter(m => m.folderId === folder.id);
+        items.forEach((item, idx) => {
+          const ext = item.type.split("/")[1] || (item.type.startsWith("video/") ? "mp4" : "jpg");
+          const fileName = item.name || `media_${idx + 1}.${ext}`;
+          folderZip.file(fileName, item.blob);
+        });
+      }
+
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Vault_Export_${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast("Export ZIP terminé");
+    };
+
+    // IMPORT ZIP (Lit les dossiers dans le ZIP et recrée automatiquement les dossiers + médias)
+    document.getElementById("btn-import-zip").onclick = () => document.getElementById("zip-file-input").click();
+
+    document.getElementById("zip-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || typeof JSZip === "undefined") return;
+
+      showToast("Lecture de l'archive ZIP...");
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const existingFolders = await dbGetAll("folders");
+        const folderMap = new Map();
+        existingFolders.forEach(f => folderMap.set(f.name.toLowerCase(), f.id));
+
+        let importedCount = 0;
+
+        for (const [relativePath, zipEntry] of Object.entries(zip.files)) {
+          if (zipEntry.dir || relativePath.startsWith("__MACOSX") || relativePath.split("/").pop().startsWith(".")) continue;
+
+          const parts = relativePath.split("/").filter(Boolean);
+          const folderName = parts.length > 1 ? parts[parts.length - 2] : "Import ZIP";
+          const fileName = parts[parts.length - 1];
+
+          let folderId = folderMap.get(folderName.toLowerCase());
+          if (!folderId) {
+            folderId = uid();
+            await dbPut("folders", {
+              id: folderId,
+              name: folderName,
+              coverMediaId: null,
+              createdAt: Date.now()
+            });
+            folderMap.set(folderName.toLowerCase(), folderId);
+          }
+
+          const rawBlob = await zipEntry.async("blob");
+          const lower = fileName.toLowerCase();
+          let mime = "image/jpeg";
+          if (/\.(mp4|mov|webm|m4v)$/.test(lower)) mime = "video/mp4";
+          else if (/\.png$/.test(lower)) mime = "image/png";
+          else if (/\.webp$/.test(lower)) mime = "image/webp";
+          else if (/\.gif$/.test(lower)) mime = "image/gif";
+          else if (!/\.(jpg|jpeg)$/.test(lower)) continue; // Ignore fichiers non médias
+
+          const typedBlob = new Blob([rawBlob], { type: mime });
+          const { thumbBlob, duration } = await generateThumbnail(typedBlob, mime);
+
+          await dbPut("media", {
+            id: uid(),
+            folderId,
+            name: fileName,
+            type: mime,
+            blob: typedBlob,
+            thumbBlob,
+            duration,
+            createdAt: Date.now()
+          });
+          importedCount++;
+        }
+
+        renderFolders();
+        updateStorageStats();
+        showToast(`${importedCount} média(s) importé(s) depuis le ZIP`);
+      } catch (err) {
+        showToast("Erreur lors de la lecture du ZIP");
+      }
+      e.target.value = "";
+    });
+
+    /* ==========================================================================
+       12. MODAL SHEET HELPER & INIT
+       ========================================================================== */
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const sheetBox = document.getElementById("sheet-box");
+
+    function openSheet(innerHtml) {
+      sheetBox.innerHTML = innerHtml;
+      modalBackdrop.classList.add("open");
+    }
+
+    function closeSheet() {
+      modalBackdrop.classList.remove("open");
+    }
+
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeSheet();
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Boot
+    (async function boot() {
+      await initDB();
+      updateMainHeader();
+      renderSubChips();
+      await renderFolders();
+      await renderHtmlApps();
+    })();
+  </script>
+</body>
+</html>
