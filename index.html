@@ -72,7 +72,7 @@
       align-items: center;
       justify-content: space-between;
       padding: calc(var(--safe-top) + 32px) 24px calc(var(--safe-bottom) + 24px);
-      transition: opacity 0.28s ease, transform 0.28s ease;
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
 
     #lock-screen.unlocked {
@@ -213,7 +213,7 @@
       background: var(--bg-primary);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.22s ease;
     }
 
     #app-shell.visible {
@@ -1252,9 +1252,9 @@
           </div>
         </div>
 
-        <div class="settings-group-title">Sauvegarde & Transfert (ZIP)</div>
+        <div class="settings-group-title">Sauvegarde & Transfert (ZIP sans crash RAM)</div>
         <div class="settings-group">
-          <div class="settings-row" id="btn-export-zip">
+          <div class="settings-row" id="btn-export-by-folder">
             <div class="settings-row-left">
               <div class="settings-badge" style="background:#30d158;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1264,8 +1264,8 @@
                 </svg>
               </div>
               <div>
-                <div>Exporter tout en ZIP</div>
-                <div id="export-zip-status" style="font-size:12px;color:var(--text-secondary);">Conserve tous les dossiers et médias (mode économe RAM)</div>
+                <div>Exporter un dossier en ZIP</div>
+                <div id="export-zip-status" style="font-size:12px;color:var(--text-secondary);">Recommandé pour éviter les crashs mémoire iOS</div>
               </div>
             </div>
             <span style="color:var(--text-secondary);">›</span>
@@ -1505,7 +1505,7 @@
 
   <script>
     /* ==========================================================================
-       1. SECURITY & PIN HASHING
+       1. SECURITY & PIN HASHING (ALWAYS RESET CLEANLY ON LOAD)
        ========================================================================== */
     const STORAGE_PIN_KEY = "vault_pin_hash_v1";
 
@@ -1735,11 +1735,12 @@
     }
 
     /* ==========================================================================
-       4. LOCK SCREEN CONTROLLER & AUTO-LOCK ON BACKGROUND
+       4. LOCK SCREEN CONTROLLER
        ========================================================================== */
     let currentPinInput = "";
     let pinMode = "unlock";
     let tempNewPin = "";
+    let pinProcessing = false;
 
     const lockScreen = document.getElementById("lock-screen");
     const appShell = document.getElementById("app-shell");
@@ -1756,6 +1757,8 @@
     function lockApp(mode = "unlock", promptText = "Entrez le code") {
       pinMode = mode;
       currentPinInput = "";
+      tempNewPin = "";
+      pinProcessing = false;
       updatePinDots();
       lockPrompt.textContent = promptText;
       lockScreen.classList.remove("unlocked");
@@ -1771,6 +1774,7 @@
     });
 
     document.getElementById("keypad").addEventListener("click", async (e) => {
+      if (pinProcessing) return;
       const btn = e.target.closest(".key-btn");
       if (!btn) return;
 
@@ -1787,51 +1791,58 @@
       updatePinDots();
 
       if (currentPinInput.length === 4) {
-        const enteredHash = await hashPin(currentPinInput);
-        const expectedHash = await getExpectedPinHash();
+        pinProcessing = true;
+        try {
+          const enteredHash = await hashPin(currentPinInput);
+          const expectedHash = await getExpectedPinHash();
 
-        if (pinMode === "unlock") {
-          if (enteredHash === expectedHash) {
-            setTimeout(() => {
-              lockScreen.classList.add("unlocked");
-              appShell.classList.add("visible");
+          if (pinMode === "unlock") {
+            if (enteredHash === expectedHash) {
               currentPinInput = "";
               updatePinDots();
-            }, 100);
-          } else {
-            triggerPinError();
-          }
-        } else if (pinMode === "verify_old") {
-          if (enteredHash === expectedHash) {
+              lockScreen.classList.add("unlocked");
+              appShell.classList.add("visible");
+              pinProcessing = false;
+            } else {
+              triggerPinError();
+            }
+          } else if (pinMode === "verify_old") {
+            if (enteredHash === expectedHash) {
+              currentPinInput = "";
+              updatePinDots();
+              pinMode = "new_1";
+              lockPrompt.textContent = "Nouveau code PIN";
+              pinProcessing = false;
+            } else {
+              triggerPinError();
+            }
+          } else if (pinMode === "new_1") {
+            tempNewPin = currentPinInput;
             currentPinInput = "";
             updatePinDots();
-            pinMode = "new_1";
-            lockPrompt.textContent = "Nouveau code PIN";
-          } else {
-            triggerPinError();
+            pinMode = "new_2";
+            lockPrompt.textContent = "Confirmez le nouveau code";
+            pinProcessing = false;
+          } else if (pinMode === "new_2") {
+            if (currentPinInput === tempNewPin) {
+              const newHash = await hashPin(currentPinInput);
+              localStorage.setItem(STORAGE_PIN_KEY, newHash);
+              tempNewPin = "";
+              currentPinInput = "";
+              updatePinDots();
+              pinMode = "unlock";
+              lockScreen.classList.add("unlocked");
+              appShell.classList.add("visible");
+              pinProcessing = false;
+              showToast("Code PIN modifié avec succès");
+            } else {
+              triggerPinError("Les codes ne correspondent pas");
+              pinMode = "new_1";
+              lockPrompt.textContent = "Nouveau code PIN";
+            }
           }
-        } else if (pinMode === "new_1") {
-          tempNewPin = currentPinInput;
-          currentPinInput = "";
-          updatePinDots();
-          pinMode = "new_2";
-          lockPrompt.textContent = "Confirmez le nouveau code";
-        } else if (pinMode === "new_2") {
-          if (currentPinInput === tempNewPin) {
-            const newHash = await hashPin(currentPinInput);
-            localStorage.setItem(STORAGE_PIN_KEY, newHash);
-            tempNewPin = "";
-            currentPinInput = "";
-            updatePinDots();
-            pinMode = "unlock";
-            lockScreen.classList.add("unlocked");
-            appShell.classList.add("visible");
-            showToast("Code PIN modifié avec succès");
-          } else {
-            triggerPinError("Les codes ne correspondent pas");
-            pinMode = "new_1";
-            lockPrompt.textContent = "Nouveau code PIN";
-          }
+        } catch {
+          triggerPinError();
         }
       }
     });
@@ -1843,7 +1854,8 @@
         pinDotsContainer.classList.remove("shake");
         currentPinInput = "";
         updatePinDots();
-      }, 400);
+        pinProcessing = false;
+      }, 380);
     }
 
     /* ==========================================================================
@@ -2066,10 +2078,16 @@
     function openFolderOptionsModal(folder) {
       openSheet(`
         <div class="sheet-title">${escapeHtml(folder.name)}</div>
+        <button class="secondary-btn" id="opt-export-folder-zip">Exporter ce dossier en ZIP</button>
         <button class="secondary-btn" id="opt-rename-folder">Renommer le dossier</button>
         <button class="secondary-btn" style="color:var(--danger);" id="opt-delete-folder">Supprimer le dossier</button>
         <button class="secondary-btn" onclick="closeSheet()">Annuler</button>
       `);
+
+      document.getElementById("opt-export-folder-zip").onclick = async () => {
+        closeSheet();
+        await exportSingleFolderZip(folder);
+      };
 
       document.getElementById("opt-rename-folder").onclick = () => {
         openSheet(`
@@ -3087,7 +3105,7 @@
     };
 
     /* ==========================================================================
-       11. SETTINGS: CHANGE PIN, STORAGE QUOTA, LOW-RAM ZIP EXPORT & IMPORT
+       11. SETTINGS: PER-FOLDER ZIP EXPORT (NO iOS OOM CRASH) & IMPORT
        ========================================================================== */
     let isExportingZip = false;
 
@@ -3145,16 +3163,7 @@
       }
     }
 
-    function getMediaMetaById(mediaId) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction("media", "readonly");
-        const req = tx.objectStore("media").get(mediaId);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    document.getElementById("btn-export-zip").onclick = async () => {
+    async function exportSingleFolderZip(folder) {
       if (isExportingZip) return;
       if (typeof JSZip === "undefined") {
         showToast("Librairie ZIP indisponible hors-ligne");
@@ -3166,67 +3175,90 @@
       const origStatus = statusEl.textContent;
 
       try {
-        const folders = await dbGetAll("folders");
-        const tx = db.transaction("media", "readonly");
-        const allKeys = await new Promise((resolve, reject) => {
-          const req = tx.objectStore("media").getAllKeys();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = (e) => reject(e.target.error);
-        });
-
-        if (allKeys.length === 0) {
-          showToast("Aucun média à exporter");
+        const items = await dbGetMediaByFolder(folder.id);
+        if (!items || items.length === 0) {
+          showToast("Ce dossier est vide");
           isExportingZip = false;
           return;
         }
 
-        const folderNameById = new Map();
-        folders.forEach(f => {
-          folderNameById.set(f.id, f.name.replace(/[\/\\:*?"<>|]/g, "_") || "Dossier");
-        });
-
+        const safeFolderName = folder.name.replace(/[\/\\:*?"<>|]/g, "_") || "Dossier";
         const zip = new JSZip();
+        const folderZip = zip.folder(safeFolderName);
         const usedNames = new Map();
 
-        for (let i = 0; i < allKeys.length; i++) {
-          const item = await getMediaMetaById(allKeys[i]);
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
           if (item && item.blob) {
-            const folderName = folderNameById.get(item.folderId) || "Sans_dossier";
             const ext = (item.type && item.type.split("/")[1]) || (item.type && item.type.startsWith("video/") ? "mp4" : "jpg");
             const safeExt = ext.replace(/[^a-z0-9]/gi, "") || "jpg";
             const baseName = (item.name || `media_${i + 1}.${safeExt}`).replace(/[\/\\:*?"<>|]/g, "_");
-            const entryKey = `${folderName}/${baseName}`;
-            const count = usedNames.get(entryKey) || 0;
-            usedNames.set(entryKey, count + 1);
+            const count = usedNames.get(baseName) || 0;
+            usedNames.set(baseName, count + 1);
             const finalName = count > 0 ? `${baseName.replace(/(\.[^.]+)$/, "")}_${count}$1` : baseName;
 
-            zip.file(`${folderName}/${finalName}`, item.blob, { compression: "STORE" });
+            folderZip.file(finalName, item.blob, { compression: "STORE" });
           }
 
-          if (i % 10 === 9 || i === allKeys.length - 1) {
-            const pct = Math.round(((i + 1) / allKeys.length) * 100);
-            statusEl.textContent = `Préparation ZIP... ${i + 1} / ${allKeys.length} (${pct}%)`;
-            await sleep(16);
+          if (i % 8 === 7 || i === items.length - 1) {
+            const pct = Math.round(((i + 1) / items.length) * 100);
+            statusEl.textContent = `${safeFolderName} : ${i + 1} / ${items.length} (${pct}%)`;
+            await sleep(20);
           }
         }
 
-        statusEl.textContent = "Finalisation de l'archive ZIP...";
+        statusEl.textContent = `Création du ZIP (${safeFolderName})...`;
         const zipBlob = await zip.generateAsync({ type: "blob", compression: "STORE" });
         const url = URL.createObjectURL(zipBlob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Vault_Export_${new Date().toISOString().slice(0, 10)}.zip`;
+        a.download = `${safeFolderName}.zip`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 6000);
-        showToast("Export ZIP terminé");
+        showToast(`ZIP prêt : ${safeFolderName}.zip`);
       } catch (err) {
-        showToast("Erreur export ZIP (mémoire saturée)");
+        showToast("Dossier trop lourd pour la RAM iOS");
       } finally {
         statusEl.textContent = origStatus;
         isExportingZip = false;
       }
+    }
+
+    document.getElementById("btn-export-by-folder").onclick = async () => {
+      if (isExportingZip) return;
+      const folders = await dbGetAll("folders");
+      const allMedia = await dbGetAll("media");
+
+      if (folders.length === 0 || allMedia.length === 0) {
+        showToast("Aucun média à exporter");
+        return;
+      }
+
+      let html = `<div class="sheet-title">Choisir un dossier à exporter</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;text-align:center;">Exporter dossier par dossier évite le crash mémoire iOS.</div>`;
+
+      folders.forEach(f => {
+        const count = allMedia.filter(m => m.folderId === f.id).length;
+        const bytes = allMedia.filter(m => m.folderId === f.id).reduce((s, m) => s + (m.blob ? m.blob.size : 0), 0);
+        html += `
+          <div class="folder-pick-item" data-export-fid="${f.id}">
+            <span><b>${escapeHtml(f.name)}</b> <span style="color:var(--text-secondary);font-size:12px;">(${count} • ${formatBytes(bytes)})</span></span>
+            <span>ZIP ›</span>
+          </div>`;
+      });
+      html += `<button class="secondary-btn" onclick="closeSheet()">Annuler</button>`;
+      openSheet(html);
+
+      document.querySelectorAll("[data-export-fid]").forEach(el => {
+        el.onclick = async () => {
+          const fid = el.dataset.exportFid;
+          const folder = folders.find(f => f.id === fid);
+          closeSheet();
+          if (folder) await exportSingleFolderZip(folder);
+        };
+      });
     };
 
     document.getElementById("btn-import-zip").onclick = () => document.getElementById("zip-file-input").click();
@@ -3327,6 +3359,12 @@
     }
 
     (async function boot() {
+      currentPinInput = "";
+      tempNewPin = "";
+      pinMode = "unlock";
+      pinProcessing = false;
+      updatePinDots();
+
       await initDB();
       await ensurePersistentStorage(false);
       updateMainHeader();
