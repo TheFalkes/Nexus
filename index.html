@@ -1,2146 +1,309 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Vault" />
-  <meta name="theme-color" content="#000000" />
-  <title>Vault</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <style>
-    :root {
-      --bg: #000000;
-      --surface: #121214;
-      --surface-2: #1c1c1e;
-      --surface-3: #2c2c2e;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #ffffff;
-      --text-secondary: #8e8e93;
-      --accent: #0a84ff;
-      --danger: #ff453a;
-      --success: #30d158;
-      --safe-top: max(env(safe-area-inset-top), 54px);
-      --safe-bottom: max(env(safe-area-inset-bottom), 20px);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      background-color: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
-      position: fixed;
-      inset: 0;
-    }
-
-    input {
-      -webkit-user-select: auto;
-      user-select: auto;
-    }
-
-    /* LOCK SCREEN */
-    #lock-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: #000000;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(var(--safe-top) + 20px) 24px calc(var(--safe-bottom) + 20px);
-      transition: opacity 0.25s ease;
-    }
-
-    #lock-screen.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .lock-header {
-      text-align: center;
-      margin-top: 20px;
-    }
-
-    .lock-icon {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 16px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--text);
-    }
-
-    .lock-title {
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: -0.3px;
-    }
-
-    .lock-subtitle {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin-top: 6px;
-      min-height: 18px;
-    }
-
-    .pin-dots {
-      display: flex;
-      gap: 18px;
-      margin: 28px 0;
-    }
-
-    .pin-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.4);
-      transition: all 0.15s ease;
-    }
-
-    .pin-dot.filled {
-      background: #ffffff;
-      border-color: #ffffff;
-      transform: scale(1.1);
-    }
-
-    .pin-dots.shake {
-      animation: shake 0.35s ease;
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-10px); }
-      40%, 80% { transform: translateX(10px); }
-    }
-
-    .keypad {
-      display: grid;
-      grid-template-columns: repeat(3, 76px);
-      gap: 18px 24px;
-      justify-content: center;
-      margin-bottom: 12px;
-    }
-
-    .key-btn {
-      width: 76px;
-      height: 76px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(255, 255, 255, 0.1);
-      color: #ffffff;
-      font-size: 30px;
-      font-weight: 400;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.12s ease, transform 0.1s ease;
-    }
-
-    .key-btn:active {
-      background: rgba(255, 255, 255, 0.28);
-      transform: scale(0.95);
-    }
-
-    .key-btn.empty {
-      background: transparent;
-      pointer-events: none;
-    }
-
-    .key-btn.action {
-      background: transparent;
-      font-size: 16px;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    /* MAIN APP SHELL */
-    #app {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg);
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* TOP NAVBAR (Dynamic Island Safe) */
-    .navbar {
-      padding-top: var(--safe-top);
-      padding-left: 16px;
-      padding-right: 16px;
-      padding-bottom: 12px;
-      background: rgba(10, 10, 12, 0.88);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 0.5px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 20;
-      flex-shrink: 0;
-    }
-
-    .nav-left, .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 80px;
-    }
-
-    .nav-right {
-      justify-content: flex-end;
-    }
-
-    .nav-title {
-      font-size: 17px;
-      font-weight: 600;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 170px;
-    }
-
-    .icon-btn {
-      background: var(--surface-2);
-      border: none;
-      color: var(--text);
-      height: 34px;
-      min-width: 34px;
-      padding: 0 10px;
-      border-radius: 17px;
-      font-size: 14px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    .icon-btn:active {
-      opacity: 0.7;
-    }
-
-    .icon-btn.primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .icon-btn.ghost {
-      background: transparent;
-      color: var(--accent);
-      padding: 0 4px;
-    }
-
-    /* SCROLLABLE VIEWS */
-    .view-container {
-      flex: 1;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      padding: 16px 16px calc(var(--safe-bottom) + 80px);
-      position: relative;
-    }
-
-    /* FOLDERS GRID */
-    .folders-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-
-    .folder-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-    }
-
-    .folder-cover {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: var(--surface-2);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .folder-cover img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .folder-cover-placeholder {
-      color: var(--text-secondary);
-      opacity: 0.5;
-    }
-
-    .folder-info {
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .folder-meta {
-      overflow: hidden;
-    }
-
-    .folder-name {
-      font-size: 15px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .folder-count {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    .folder-more-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      padding: 6px;
-      cursor: pointer;
-    }
-
-    /* FILTER BAR & GALLERY */
-    .filter-bar {
-      display: flex;
-      background: var(--surface-2);
-      padding: 3px;
-      border-radius: 10px;
-      margin-bottom: 12px;
-    }
-
-    .filter-tab {
-      flex: 1;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 6px 0;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .filter-tab.active {
-      background: var(--surface-3);
-      color: var(--text);
-    }
-
-    .selection-toolbar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-
-    .selection-toolbar.visible {
-      display: flex;
-    }
-
-    .chip-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 500;
-      padding: 6px 10px;
-      border-radius: 14px;
-      cursor: pointer;
-    }
-
-    .media-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
-      margin: 0 -16px;
-    }
-
-    .media-item {
-      aspect-ratio: 1 / 1;
-      background: var(--surface-2);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .media-item img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      pointer-events: none;
-    }
-
-    .video-badge {
-      position: absolute;
-      bottom: 6px;
-      right: 6px;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(6px);
-      padding: 3px 6px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      pointer-events: none;
-    }
-
-    .select-circle {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 2px solid #ffffff;
-      background: rgba(0, 0, 0, 0.4);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-    }
-
-    .selection-mode .select-circle {
-      display: flex;
-    }
-
-    .media-item.selected .select-circle {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .media-item.selected::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: rgba(10, 132, 255, 0.25);
-      pointer-events: none;
-    }
-
-    /* BOTTOM FLOATING DOCK */
-    .bottom-dock {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 10px 16px var(--safe-bottom);
-      background: rgba(15, 15, 18, 0.9);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 0.5px solid var(--border);
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-      z-index: 25;
-    }
-
-    .dock-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      padding: 4px 12px;
-    }
-
-    .dock-btn.active {
-      color: var(--accent);
-    }
-
-    .dock-btn.danger {
-      color: var(--danger);
-    }
-
-    /* PROGRESS OVERLAY */
-    #progress-banner {
-      position: fixed;
-      top: calc(var(--safe-top) + 8px);
-      left: 16px;
-      right: 16px;
-      z-index: 8000;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-      display: none;
-    }
-
-    .progress-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 8px;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 6px;
-      background: var(--surface-3);
-      border-radius: 3px;
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.15s ease;
-    }
-
-    /* FULLSCREEN MEDIA VIEWER */
-    #media-viewer {
-      position: fixed;
-      inset: 0;
-      z-index: 5000;
-      background: #000000;
-      display: none;
-      flex-direction: column;
-      touch-action: none;
-    }
-
-    .viewer-topbar {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      padding: var(--safe-top) 16px 12px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 10;
-    }
-
-    .viewer-stage {
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .viewer-stage img {
-      max-width: 100%;
-      max-height: 100%;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      transform-origin: center center;
-      will-change: transform;
-    }
-
-    .viewer-stage video {
-      max-width: 100%;
-      max-height: 100%;
-      width: 100%;
-      height: auto;
-      object-fit: contain;
-    }
-
-    /* SLIDESHOW (INSTAGRAM STORIES STYLE) */
-    #slideshow-viewer {
-      position: fixed;
-      inset: 0;
-      z-index: 6000;
-      background: #000000;
-      display: none;
-      flex-direction: column;
-    }
-
-    .story-bars {
-      position: absolute;
-      top: calc(var(--safe-top) - 10px);
-      left: 10px;
-      right: 10px;
-      display: flex;
-      gap: 4px;
-      z-index: 20;
-    }
-
-    .story-bar-bg {
-      flex: 1;
-      height: 3px;
-      background: rgba(255, 255, 255, 0.3);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-
-    .story-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: #ffffff;
-    }
-
-    .story-header {
-      position: absolute;
-      top: calc(var(--safe-top) + 4px);
-      left: 14px;
-      right: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 20;
-    }
-
-    .story-folder-tag {
-      background: rgba(0,0,0,0.55);
-      backdrop-filter: blur(8px);
-      padding: 4px 10px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .story-tap-left, .story-tap-right {
-      position: absolute;
-      top: 80px;
-      bottom: 80px;
-      width: 35%;
-      z-index: 15;
-    }
-
-    .story-tap-left { left: 0; }
-    .story-tap-right { right: 0; }
-
-    /* MODALS / SHEETS */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 7000;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .sheet {
-      width: 100%;
-      max-width: 500px;
-      max-height: 85vh;
-      overflow-y: auto;
-      background: var(--surface);
-      border-top-left-radius: 22px;
-      border-top-right-radius: 22px;
-      border-top: 1px solid var(--border);
-      padding: 20px 20px calc(var(--safe-bottom) + 16px);
-    }
-
-    .sheet-title {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 16px;
-      text-align: center;
-    }
-
-    .form-input {
-      width: 100%;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 13px 14px;
-      border-radius: 12px;
-      font-size: 16px;
-      margin-bottom: 14px;
-      outline: none;
-    }
-
-    .sheet-btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 12px;
-      border: none;
-      background: var(--surface-2);
-      color: var(--text);
-      font-size: 16px;
-      font-weight: 600;
-      margin-bottom: 10px;
-      cursor: pointer;
-      text-align: center;
-    }
-
-    .sheet-btn.primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .sheet-btn.danger {
-      background: rgba(255, 69, 58, 0.16);
-      color: var(--danger);
-    }
-
-    .check-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      background: var(--surface-2);
-      border-radius: 12px;
-      margin-bottom: 8px;
-      cursor: pointer;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 60px 20px;
-      color: var(--text-secondary);
-    }
-
-    .empty-state p {
-      margin-top: 10px;
-      font-size: 15px;
-    }
-  </style>
-</head>
-<body>
-
-  <!-- ÉCRAN DE VERROUILLAGE -->
-  <div id="lock-screen">
-    <div class="lock-header">
-      <div class="lock-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-      </div>
-      <div class="lock-title" id="lock-title">Entrez le code</div>
-      <div class="lock-subtitle" id="lock-subtitle"></div>
-    </div>
-
-    <div class="pin-dots" id="pin-dots">
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
-    </div>
-
-    <div class="keypad" id="keypad">
-      <button class="key-btn" data-key="1">1</button>
-      <button class="key-btn" data-key="2">2</button>
-      <button class="key-btn" data-key="3">3</button>
-      <button class="key-btn" data-key="4">4</button>
-      <button class="key-btn" data-key="5">5</button>
-      <button class="key-btn" data-key="6">6</button>
-      <button class="key-btn" data-key="7">7</button>
-      <button class="key-btn" data-key="8">8</button>
-      <button class="key-btn" data-key="9">9</button>
-      <button class="key-btn empty"></button>
-      <button class="key-btn" data-key="0">0</button>
-      <button class="key-btn action" data-key="del">Effacer</button>
-    </div>
-  </div>
-
-  <!-- BARRE DE PROGRESSION IMPORTS / EXPORTS -->
-  <div id="progress-banner">
-    <div class="progress-header">
-      <span id="progress-label">Traitement...</span>
-      <span id="progress-count">0%</span>
-    </div>
-    <div class="progress-track">
-      <div class="progress-fill" id="progress-fill"></div>
-    </div>
-  </div>
-
-  <!-- APPLICATION PRINCIPALE -->
-  <div id="app">
-    <header class="navbar">
-      <div class="nav-left" id="nav-left">
-        <button class="icon-btn" id="btn-slideshow-open" title="Diaporama">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-          <span>Diapo</span>
-        </button>
-      </div>
-      <div class="nav-title" id="nav-title">Dossiers</div>
-      <div class="nav-right" id="nav-right">
-        <button class="icon-btn primary" id="btn-new-folder">+ Dossier</button>
-      </div>
-    </header>
-
-    <!-- VUE ACCUEIL : DOSSIERS -->
-    <main class="view-container" id="view-folders">
-      <div class="folders-grid" id="folders-grid"></div>
-      <div class="empty-state" id="folders-empty" style="display:none;">
-        <p>Aucun dossier. Appuyez sur <strong>+ Dossier</strong> pour commencer.</p>
-      </div>
-    </main>
-
-    <!-- VUE INTÉRIEUR D'UN DOSSIER -->
-    <main class="view-container" id="view-gallery" style="display:none;">
-      <div class="filter-bar">
-        <button class="filter-tab active" data-filter="all">Tout</button>
-        <button class="filter-tab" data-filter="image">Photos</button>
-        <button class="filter-tab" data-filter="video">Vidéos</button>
-      </div>
-
-      <div class="selection-toolbar" id="selection-toolbar">
-        <button class="chip-btn" id="sel-all">Tout sélect.</button>
-        <button class="chip-btn" id="sel-none">Tout désélect.</button>
-        <button class="chip-btn" id="sel-photos">Que photos</button>
-        <button class="chip-btn" id="sel-videos">Que vidéos</button>
-      </div>
-
-      <div class="media-grid" id="media-grid"></div>
-      <div class="empty-state" id="gallery-empty" style="display:none;">
-        <p>Ce dossier est vide. Importez des photos ou des vidéos.</p>
-      </div>
-    </main>
-
-    <!-- BARRE INFÉRIEURE -->
-    <nav class="bottom-dock" id="bottom-dock-main">
-      <button class="dock-btn active" id="dock-folders">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-        <span>Dossiers</span>
-      </button>
-      <a class="dock-btn" href="https://www.reddit.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
-        <span>Reddit</span>
-      </a>
-      <button class="dock-btn" id="dock-settings">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>Réglages</span>
-      </button>
-    </nav>
-
-    <!-- BARRE D'ACTION DE SÉLECTION MULTIPLE -->
-    <nav class="bottom-dock" id="bottom-dock-selection" style="display:none;">
-      <button class="dock-btn" id="act-save-phone">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        <span>iPhone</span>
-      </button>
-      <button class="dock-btn" id="act-move">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><line x1="2" y1="12" x2="22" y2="12"></line></svg>
-        <span>Déplacer</span>
-      </button>
-      <button class="dock-btn" id="act-copy">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-        <span>Copier</span>
-      </button>
-      <button class="dock-btn danger" id="act-delete">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        <span>Supprimer</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- INPUTS CACHÉS -->
-  <input type="file" id="file-importer" multiple accept="image/*,video/*" style="display:none;" />
-  <input type="file" id="zip-importer" accept=".zip,application/zip" style="display:none;" />
-
-  <!-- LECTEUR PLEIN ÉCRAN (PHOTO ZOOMABLE & VIDÉO) -->
-  <div id="media-viewer">
-    <div class="viewer-topbar">
-      <button class="icon-btn" id="viewer-close">Fermer</button>
-      <span id="viewer-counter" style="font-size:13px; color:#ccc;">1 / 1</span>
-      <button class="icon-btn" id="viewer-options">Options</button>
-    </div>
-    <div class="viewer-stage" id="viewer-stage"></div>
-  </div>
-
-  <!-- DIAPORAMA ALÉATOIRE STYLE STORIES -->
-  <div id="slideshow-viewer">
-    <div class="story-bars" id="story-bars"></div>
-    <div class="story-header">
-      <span class="story-folder-tag" id="story-folder-name">Dossier</span>
-      <button class="icon-btn" id="story-close">Fermer</button>
-    </div>
-    <div class="story-tap-left" id="story-prev"></div>
-    <div class="story-tap-right" id="story-next"></div>
-    <div class="viewer-stage" id="story-stage"></div>
-  </div>
-
-  <!-- MODALE DYNAMIQUE -->
-  <div class="modal-backdrop" id="modal-backdrop">
-    <div class="sheet" id="modal-sheet"></div>
-  </div>
-
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Coffre">
+<meta name="theme-color" content="#000000">
+<title>Coffre</title>
+<style>
+:root{--a:#0a84ff;--c:#1c1c1e;--m:#8e8e93;--sa:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;position:fixed;overscroll-behavior:none;background:#000;color:#fff;font:16px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.v,.o{position:absolute;inset:0;display:none;flex-direction:column;background:#000}
+.v.on,.o.on{display:flex}
+.o{z-index:10}#vw,#ss{z-index:20}#pk,#gate,#prog{z-index:40;background:rgba(0,0,0,.72);justify-content:flex-end}#prog,#gate{justify-content:center;align-items:center}#pd{z-index:99;align-items:center;justify-content:center}
+.bar{order:9;display:flex;align-items:center;gap:12px;padding:12px 14px calc(var(--sb) + 12px);background:#111;border-top:1px solid #222}
+.bar .b,#tb .b{flex:1;min-height:58px;font-size:16px;background:#1c1c1e;border-radius:16px;padding:0 4px}
+.hd{padding:calc(var(--sa) + 14px) 20px 10px;font-size:30px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar[hidden]{display:none}
+.bar h1{display:none}
+.b{background:none;border:0;color:var(--a);font:inherit;padding:8px;text-decoration:none}
+.sc{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(var(--sb) + 80px)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.c{position:relative;aspect-ratio:1;background:var(--c);content-visibility:auto;contain-intrinsic-size:120px}
+img{-webkit-user-drag:none}
+.c img,.im img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+img:not([src]){opacity:0}
+.vi{position:absolute;left:6px;bottom:4px;font-size:12px;font-style:normal;text-shadow:0 0 4px #000}
+.ck{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;display:none}
+.sm .ck{display:block}.s .ck{background:var(--a);border-color:var(--a)}.s img{opacity:.55}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;padding:8px 14px}
+.im{aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--c)}
+.fc span{display:block;margin-top:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc small,.em{color:var(--m)}.em{grid-column:1/3;text-align:center;margin-top:30vh}
+.seg{order:7;display:flex;margin:10px 14px 0;background:var(--c);border-radius:9px;padding:2px}
+.seg button{flex:1;border:0;background:none;color:var(--m);font:inherit;font-size:14px;padding:13px 6px;border-radius:7px}
+.seg .a{background:#3a3a3c;color:#fff}
+#tb{order:8;display:none;gap:10px;padding:12px 14px 0;background:#111}
+#tb.on{display:grid;grid-template-columns:repeat(3,1fr)}#tb .b{min-height:54px;font-size:15px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--c);color:#fff;border:0;border-bottom:1px solid #2c2c2e;font:inherit;padding:20px 18px}
+.sh{background:#161618;border-radius:16px 16px 0 0;max-height:75vh;overflow-y:auto;padding-bottom:var(--sb)}
+.sh h3{margin:0;padding:14px 16px;color:var(--m);font-size:14px;font-weight:600}
+.row.d{color:#ff453a}
+#vs{flex:1;display:flex;touch-action:none;overflow:hidden}
+#vs img,#vs video{width:100%;height:100%;object-fit:contain;will-change:transform}
+.vt{position:absolute;bottom:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:30px 16px calc(var(--sb) + 14px);background:linear-gradient(transparent,#000c)}
+.vt .b{min-width:84px;min-height:58px;font-size:20px;background:#1c1c1ecc;border-radius:16px}
+#vw.vid #vs{padding-bottom:calc(var(--sb) + 100px)}#rv{z-index:30}
+#sb{position:absolute;z-index:2;top:calc(var(--sa) + 8px);left:12px;right:12px;height:3px;background:#fff4;border-radius:2px}
+#sb i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
+#ss{touch-action:none}
+#ss .b{position:absolute;z-index:2;right:14px;bottom:calc(var(--sb) + 16px);min-width:84px;min-height:58px;color:#fff;background:#0009;border-radius:16px}
+#sst{flex:1;display:flex}#sst img,#sst video{width:100%;height:100%;object-fit:contain}
+.card{background:#1c1c1e;border-radius:16px;padding:20px;width:80%;max-width:320px;text-align:center}
+.pb{height:6px;background:#3a3a3c;border-radius:3px;margin-top:12px;overflow:hidden}.pb i{display:block;height:100%;width:0;background:var(--a)}
+#dots{display:flex;gap:16px;margin:18px 0 30px;justify-content:center}
+#dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid #fff}#dots .f{background:#fff}
+.sk{animation:sk .35s}@keyframes sk{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px;justify-content:center}
+.pad button{height:76px;border-radius:50%;border:0;background:#2c2c2e;color:#fff;font-size:30px;font-weight:300}
+.pad button:active{background:#555}.pad .z{background:none;font-size:16px}
+</style></head><body>
+<section class="v" id="hm"><div class="hd">Coffre</div><div class="bar"><button class="b" id="bss">▶ Diapo</button><button class="b" id="rd">Reddit</button><button class="b" id="bst">Réglages</button><button class="b" id="bnf" style="font-size:28px">+</button></div><div class="sc"><div class="fg" id="hg"></div></div></section>
+<section class="v" id="fd"><div class="hd" id="fn"></div><div class="bar" id="fb1"><button class="b" id="bk">‹ Dossiers</button><button class="b" id="bim" style="font-size:28px">+</button><button class="b" id="bmn">•••</button></div>
+<div class="bar" id="fb2" hidden><button class="b" id="sx">Annuler</button><h1 id="sn" style="text-align:center"></h1><button class="b" id="sa">Tout</button></div>
+<div class="seg" id="sg"><button data-f="all">Tout</button><button data-f="p">Photos</button><button data-f="v">Vidéos</button></div>
+<div class="sc"><div class="grid" id="fg"></div></div>
+<div id="tb"><button class="b" data-a="tp">Photos</button><button class="b" data-a="tv">Vidéos</button><button class="b" data-a="mv">Déplacer</button><button class="b" data-a="cp">Copier</button><button class="b" data-a="sv">Enregistrer</button><button class="b" data-a="cv">Couverture</button><button class="b" data-a="del" style="color:#ff453a">Supprimer</button></div></section>
+<section class="v" id="st"><div class="hd">Réglages</div><div class="bar"><button class="b" data-go="hm">‹ Retour</button></div><div class="sc">
+<button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="srd">Adresse du proxy Reddit</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
+<section class="v" id="sw"><div class="hd">Diaporama</div><div class="bar"><button class="b" data-go="hm">‹ Retour</button></div><div class="sc"><div id="sl"></div>
+<label class="row">Durée par photo<input id="sd" type="number" value="3" min="1" max="60" inputmode="numeric" style="width:60px;margin-left:auto;background:#000;color:#fff;border:1px solid #444;border-radius:8px;padding:6px;font:inherit;-webkit-user-select:text">s</label>
+<button class="row" id="sgo" style="color:var(--a);font-weight:600;justify-content:center">Lancer</button></div></section>
+
+<section class="o" id="vw"><div class="vt"><button class="b" id="vx">✕</button><span id="vc"></span><button class="b" id="vm">•••</button></div><div id="vs"></div></section>
+<section class="o" id="ss"><div id="sb"><i></i></div><button class="b" id="sxx">✕</button><div id="sst"></div></section>
+<section class="o" id="rv"><iframe id="rf" style="flex:1;border:0;width:100%;background:#fff"></iframe><div class="bar"><button class="b" id="rx">Fermer Reddit</button></div></section>
+<section class="o" id="pk"><div class="sh"><h3 id="ptit"></h3><div id="pl"></div><button class="row" id="pc" style="color:var(--a);justify-content:center">Annuler</button></div></section>
+<section class="o" id="gate"><div class="card"><p id="gt"></p><button class="row" id="gb" style="justify-content:center;border-radius:10px;color:var(--a)">Continuer</button><button class="row" id="gx" style="justify-content:center;background:none;color:var(--m)">Annuler</button></div></section>
+<section class="o" id="prog"><div class="card"><div id="pt"></div><div class="pb"><i id="pf"></i></div><small style="color:var(--m)">Gardez l'app ouverte</small></div></section>
+<section class="o" id="pd"><div style="text-align:center"><div id="pt2" style="font-size:18px"></div><div id="dots"></div><div class="pad" id="pad"></div><button class="b" id="pcx" style="margin-top:18px">Annuler</button></div></section>
+<input type="file" id="fi" multiple accept="image/*,video/*,.zip,application/zip" hidden>
 <script>
-(() => {
-  /* =========================================================
-     1. SÉCURITÉ & CODE PIN (SHA-256)
-  ========================================================= */
-  const DEFAULT_HASH = "5b697282df7a44230864437a0821d72986f8406b769c9a1797bad56e269ffb7a";
-  let currentPinInput = "";
-  let pinChangeStep = 0; // 0 = unlock, 1 = verify old, 2 = new, 3 = confirm new
-  let tempNewPin = "";
-
-  async function sha256(str) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-  }
-
-  function getStoredHash() {
-    return localStorage.getItem("vault_pin_hash") || DEFAULT_HASH;
-  }
-
-  function lockApp() {
-    pinChangeStep = 0;
-    currentPinInput = "";
-    updatePinDots();
-    document.getElementById("lock-title").textContent = "Entrez le code";
-    document.getElementById("lock-subtitle").textContent = "";
-    document.getElementById("lock-screen").classList.remove("hidden");
-    closeMediaViewer();
-    stopSlideshow();
-    closeModal();
-    goHome();
-  }
-
-  function updatePinDots() {
-    const dots = document.querySelectorAll("#pin-dots .pin-dot");
-    dots.forEach((d, i) => d.classList.toggle("filled", i < currentPinInput.length));
-  }
-
-  async function handlePinComplete() {
-    const hash = await sha256(currentPinInput);
-
-    if (pinChangeStep === 0) {
-      if (hash === getStoredHash()) {
-        document.getElementById("lock-screen").classList.add("hidden");
-        currentPinInput = "";
-        updatePinDots();
-      } else {
-        triggerPinError("Code incorrect");
-      }
-    } else if (pinChangeStep === 1) {
-      if (hash === getStoredHash()) {
-        pinChangeStep = 2;
-        currentPinInput = "";
-        updatePinDots();
-        document.getElementById("lock-title").textContent = "Nouveau code";
-        document.getElementById("lock-subtitle").textContent = "Choisissez 4 chiffres";
-      } else {
-        triggerPinError("Ancien code incorrect");
-      }
-    } else if (pinChangeStep === 2) {
-      tempNewPin = currentPinInput;
-      pinChangeStep = 3;
-      currentPinInput = "";
-      updatePinDots();
-      document.getElementById("lock-title").textContent = "Confirmez le code";
-      document.getElementById("lock-subtitle").textContent = "Saisissez à nouveau le nouveau code";
-    } else if (pinChangeStep === 3) {
-      if (currentPinInput === tempNewPin) {
-        localStorage.setItem("vault_pin_hash", await sha256(tempNewPin));
-        pinChangeStep = 0;
-        currentPinInput = "";
-        tempNewPin = "";
-        updatePinDots();
-        document.getElementById("lock-screen").classList.add("hidden");
-        alert("Code modifié avec succès.");
-      } else {
-        pinChangeStep = 2;
-        triggerPinError("Les codes ne correspondent pas. Recommencez.");
-      }
-    }
-  }
-
-  function triggerPinError(msg) {
-    const dotsEl = document.getElementById("pin-dots");
-    document.getElementById("lock-subtitle").textContent = msg;
-    dotsEl.classList.add("shake");
-    setTimeout(() => {
-      dotsEl.classList.remove("shake");
-      currentPinInput = "";
-      updatePinDots();
-    }, 350);
-  }
-
-  document.getElementById("keypad").addEventListener("click", (e) => {
-    const btn = e.target.closest(".key-btn");
-    if (!btn || btn.classList.contains("empty")) return;
-    const key = btn.dataset.key;
-    if (key === "del") {
-      currentPinInput = currentPinInput.slice(0, -1);
-      updatePinDots();
-    } else if (currentPinInput.length < 4) {
-      currentPinInput += key;
-      updatePinDots();
-      if (currentPinInput.length === 4) {
-        setTimeout(handlePinComplete, 120);
-      }
-    }
-  });
-
-  // Verrouillage automatique dès que l'app passe en arrière-plan ou est fermée
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && pinChangeStep === 0) {
-      lockApp();
-    }
-  });
-
-  /* =========================================================
-     2. BASE DE DONNÉES INDEXEDDB (STOCKAGE HAUTE CAPACITÉ)
-  ========================================================= */
-  const DB_NAME = "VaultMediaDB_v1";
-  const DB_VERSION = 1;
-  let db = null;
-
-  function openDB() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (e) => {
-        const d = e.target.result;
-        if (!d.objectStoreNames.contains("folders")) {
-          d.createObjectStore("folders", { keyPath: "id" });
-        }
-        if (!d.objectStoreNames.contains("media")) {
-          const store = d.createObjectStore("media", { keyPath: "id" });
-          store.createIndex("folderId", "folderId", { unique: false });
-        }
-      };
-      req.onsuccess = (e) => { db = e.target.result; resolve(db); };
-      req.onerror = (e) => reject(e.target.error);
-    });
-  }
-
-  function dbTx(storeName, mode = "readonly") {
-    return db.transaction(storeName, mode).objectStore(storeName);
-  }
-
-  function dbGetAll(storeName) {
-    return new Promise((resolve, reject) => {
-      const req = dbTx(storeName).getAll();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function dbGetByFolder(folderId) {
-    return new Promise((resolve, reject) => {
-      const idx = dbTx("media").index("folderId");
-      const req = idx.getAll(folderId);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function dbPut(storeName, item) {
-    return new Promise((resolve, reject) => {
-      const req = dbTx(storeName, "readwrite").put(item);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function dbDelete(storeName, id) {
-    return new Promise((resolve, reject) => {
-      const req = dbTx(storeName, "readwrite").delete(id);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  /* =========================================================
-     3. GÉNÉRATION DE MINIATURES LÉGÈRES (ANTI-CRASH RAM & IOS SAFE)
-  ========================================================= */
-  function generateImageThumb(blob) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 360;
-        let w = img.width, h = img.height;
-        if (w > h) { if (w > maxSide) { h *= maxSide / w; w = maxSide; } }
-        else { if (h > maxSide) { w *= maxSide / h; h = maxSide; } }
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(w));
-        canvas.height = Math.max(1, Math.round(h));
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
-        canvas.toBlob(b => resolve(b || blob), "image/jpeg", 0.72);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); resolve(blob); };
-      img.src = url;
-    });
-  }
-
-  function generateVideoThumb(blob) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const video = document.createElement("video");
-      video.preload = "metadata";
-      video.muted = true;
-      video.playsInline = true;
-      let done = false;
-
-      const captureFrame = () => {
-        try {
-          const maxSide = 360;
-          let w = video.videoWidth || 320, h = video.videoHeight || 320;
-          if (w > h) { if (w > maxSide) { h *= maxSide / w; w = maxSide; } }
-          else { if (h > maxSide) { w *= maxSide / h; h = maxSide; } }
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(w));
-          canvas.height = Math.max(1, Math.round(h));
-          canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(b => finish(b, video.duration), "image/jpeg", 0.72);
-        } catch (err) {
-          finish(null, video.duration);
-        }
-      };
-
-      const finish = (thumbBlob, duration) => {
-        if (done) return;
-        done = true;
-        video.src = "";
-        URL.revokeObjectURL(url);
-        resolve({ thumb: thumbBlob, duration: duration || 0 });
-      };
-
-      video.onloadeddata = () => {
-        setTimeout(() => {
-          if (!done) captureFrame();
-        }, 120);
-        try {
-          video.currentTime = Math.min(0.1, (video.duration || 1) / 4);
-        } catch (e) {}
-      };
-      video.onseeked = () => captureFrame();
-      video.onerror = () => finish(null, 0);
-      setTimeout(() => finish(null, video.duration), 1500);
-      video.src = url;
-    });
-  }
-
-  function sleep(ms) {
-    return new Promise(r => setTimeout(r, ms));
-  }
-
-  /* =========================================================
-     4. ÉTAT GLOBAL & GESTION DES URLS MÉMOIRE
-  ========================================================= */
-  let currentFolderId = null;
-  let currentFilter = "all";
-  let currentMediaList = [];
-  let selectionMode = false;
-  let selectedIds = new Set();
-  let activeObjectUrls = [];
-
-  function trackUrl(blob) {
-    if (!blob) return "";
-    const u = URL.createObjectURL(blob);
-    activeObjectUrls.push(u);
-    return u;
-  }
-
-  function revokeTrackedUrls() {
-    activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
-    activeObjectUrls = [];
-  }
-
-  function showProgress(label, current, total) {
-    const banner = document.getElementById("progress-banner");
-    banner.style.display = "block";
-    document.getElementById("progress-label").textContent = label;
-    const pct = total > 0 ? Math.round((current / total) * 100) : 0;
-    document.getElementById("progress-count").textContent = `${current} / ${total} (${pct}%)`;
-    document.getElementById("progress-fill").style.width = `${pct}%`;
-  }
-
-  function hideProgress() {
-    document.getElementById("progress-banner").style.display = "none";
-  }
-
-  /* =========================================================
-     5. RENDU DES DOSSIERS (ACCUEIL)
-  ========================================================= */
-  async function renderFolders() {
-    revokeTrackedUrls();
-    const folders = await dbGetAll("folders");
-    const allMedia = await dbGetAll("media");
-    const grid = document.getElementById("folders-grid");
-    const empty = document.getElementById("folders-empty");
-    grid.innerHTML = "";
-
-    if (folders.length === 0) {
-      empty.style.display = "block";
-      return;
-    }
-    empty.style.display = "none";
-
-    for (const folder of folders) {
-      const items = allMedia.filter(m => m.folderId === folder.id);
-      let coverBlob = null;
-      if (folder.coverMediaId) {
-        const chosen = items.find(m => m.id === folder.coverMediaId);
-        if (chosen && chosen.thumb) coverBlob = chosen.thumb;
-      }
-      if (!coverBlob && items.length > 0) {
-        const withThumb = items.find(m => m.thumb);
-        if (withThumb) coverBlob = withThumb.thumb;
-      }
-
-      const card = document.createElement("div");
-      card.className = "folder-card";
-      card.innerHTML = `
-        <div class="folder-cover">
-          ${coverBlob
-            ? `<img src="${trackUrl(coverBlob)}" alt="">`
-            : items.length > 0
-              ? `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;color:#8e8e93;"><span style="font-size:24px;">▶</span><span style="font-size:11px;">Vidéo</span></div>`
-              : `<svg class="folder-cover-placeholder" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`}
-        </div>
-        <div class="folder-info">
-          <div class="folder-meta">
-            <div class="folder-name">${escapeHtml(folder.name)}</div>
-            <div class="folder-count">${items.length} élément${items.length > 1 ? "s" : ""}</div>
-          </div>
-          <button class="folder-more-btn" aria-label="Options dossier">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-          </button>
-        </div>
-      `;
-
-      card.querySelector(".folder-cover").addEventListener("click", () => openFolder(folder.id));
-      card.querySelector(".folder-meta").addEventListener("click", () => openFolder(folder.id));
-      card.querySelector(".folder-more-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        openFolderOptionsModal(folder, items);
-      });
-
-      grid.appendChild(card);
-    }
-  }
-
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-  }
-
-  async function goHome() {
-    currentFolderId = null;
-    exitSelectionMode();
-    document.getElementById("view-gallery").style.display = "none";
-    document.getElementById("view-folders").style.display = "block";
-    document.getElementById("nav-title").textContent = "Dossiers";
-    document.getElementById("nav-left").innerHTML = `
-      <button class="icon-btn" id="btn-slideshow-open">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        <span>Diapo</span>
-      </button>`;
-    document.getElementById("nav-right").innerHTML = `<button class="icon-btn primary" id="btn-new-folder">+ Dossier</button>`;
-    document.getElementById("btn-slideshow-open").onclick = openSlideshowSetup;
-    document.getElementById("btn-new-folder").onclick = promptCreateFolder;
-    await renderFolders();
-  }
-
-  async function openFolder(folderId) {
-    currentFolderId = folderId;
-    currentFilter = "all";
-    exitSelectionMode();
-    const folders = await dbGetAll("folders");
-    const folder = folders.find(f => f.id === folderId);
-    if (!folder) return goHome();
-
-    document.getElementById("view-folders").style.display = "none";
-    document.getElementById("view-gallery").style.display = "block";
-    document.getElementById("nav-title").textContent = folder.name;
-
-    updateGalleryNavbar();
-    document.querySelectorAll(".filter-tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "all"));
-    await renderGallery();
-  }
-
-  function updateGalleryNavbar() {
-    if (selectionMode) {
-      document.getElementById("nav-left").innerHTML = `<button class="icon-btn ghost" id="btn-cancel-sel">Annuler</button>`;
-      document.getElementById("nav-right").innerHTML = `<span style="font-size:13px; color:#8e8e93;">${selectedIds.size} sélect.</span>`;
-      document.getElementById("btn-cancel-sel").onclick = exitSelectionMode;
-      document.getElementById("selection-toolbar").classList.add("visible");
-      document.getElementById("bottom-dock-main").style.display = "none";
-      document.getElementById("bottom-dock-selection").style.display = "flex";
-    } else {
-      document.getElementById("nav-left").innerHTML = `<button class="icon-btn ghost" id="btn-back-folders">‹ Dossiers</button>`;
-      document.getElementById("nav-right").innerHTML = `<button class="icon-btn primary" id="btn-import-media">+ Importer</button>`;
-      document.getElementById("btn-back-folders").onclick = goHome;
-      document.getElementById("btn-import-media").onclick = () => document.getElementById("file-importer").click();
-      document.getElementById("selection-toolbar").classList.remove("visible");
-      document.getElementById("bottom-dock-main").style.display = "flex";
-      document.getElementById("bottom-dock-selection").style.display = "none";
-    }
-  }
-
-  /* =========================================================
-     6. RENDU GALERIE & GESTES TACTILES CALIBRÉS (ANTI-SCROLL ACCIDENTEL)
-  ========================================================= */
-  async function renderGallery() {
-    revokeTrackedUrls();
-    const allInFolder = await dbGetByFolder(currentFolderId);
-    allInFolder.sort((a, b) => a.createdAt - b.createdAt);
-
-    currentMediaList = allInFolder.filter(m => {
-      if (currentFilter === "image") return m.type === "image";
-      if (currentFilter === "video") return m.type === "video";
-      return true;
-    });
-
-    const grid = document.getElementById("media-grid");
-    const empty = document.getElementById("gallery-empty");
-    grid.innerHTML = "";
-    grid.classList.toggle("selection-mode", selectionMode);
-
-    if (currentMediaList.length === 0) {
-      empty.style.display = "block";
-      return;
-    }
-    empty.style.display = "none";
-
-    const frag = document.createDocumentFragment();
-    currentMediaList.forEach((item, index) => {
-      const cell = document.createElement("div");
-      cell.className = "media-item" + (selectedIds.has(item.id) ? " selected" : "");
-      cell.dataset.id = item.id;
-      cell.dataset.index = index;
-
-      const thumbUrl = item.thumb ? trackUrl(item.thumb) : "";
-      const durText = item.type === "video" ? formatDuration(item.duration) : "";
-
-      cell.innerHTML = `
-        ${thumbUrl ? `<img src="${thumbUrl}" loading="lazy" alt="">` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#8e8e93;font-size:20px;">▶</div>`}
-        ${item.type === "video" ? `<div class="video-badge">▶ ${durText}</div>` : ""}
-        <div class="select-circle">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </div>
-      `;
-
-      attachMediaTouchHandlers(cell, item, index);
-      frag.appendChild(cell);
-    });
-    grid.appendChild(frag);
-  }
-
-  function formatDuration(sec) {
-    if (!sec || isNaN(sec)) return "";
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s.toString().padStart(2, "0")}`;
-  }
-
-  function attachMediaTouchHandlers(el, item, index) {
-    let startX = 0, startY = 0;
-    let moved = false;
-    let longPressTimer = null;
-    let longPressTriggered = false;
-
-    el.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1) return;
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      moved = false;
-      longPressTriggered = false;
-
-      longPressTimer = setTimeout(() => {
-        if (!moved) {
-          longPressTriggered = true;
-          if (navigator.vibrate) navigator.vibrate(25);
-          if (!selectionMode) {
-            selectionMode = true;
-            selectedIds.clear();
-          }
-          toggleSelectItem(item.id, el);
-          updateGalleryNavbar();
-          document.getElementById("media-grid").classList.add("selection-mode");
-        }
-      }, 600);
-    }, { passive: true });
-
-    el.addEventListener("touchmove", (e) => {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 12 || dy > 12) {
-        moved = true;
-        clearTimeout(longPressTimer);
-      }
-    }, { passive: true });
-
-    el.addEventListener("touchend", (e) => {
-      clearTimeout(longPressTimer);
-      if (moved || longPressTriggered) return;
-      e.preventDefault();
-      if (selectionMode) {
-        toggleSelectItem(item.id, el);
-        updateGalleryNavbar();
-      } else {
-        openMediaViewer(index);
-      }
-    });
-
-    el.addEventListener("touchcancel", () => clearTimeout(longPressTimer));
-  }
-
-  function toggleSelectItem(id, cellEl) {
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-      if (cellEl) cellEl.classList.remove("selected");
-    } else {
-      selectedIds.add(id);
-      if (cellEl) cellEl.classList.add("selected");
-    }
-  }
-
-  function exitSelectionMode() {
-    selectionMode = false;
-    selectedIds.clear();
-    const grid = document.getElementById("media-grid");
-    if (grid) {
-      grid.classList.remove("selection-mode");
-      grid.querySelectorAll(".media-item.selected").forEach(el => el.classList.remove("selected"));
-    }
-    if (currentFolderId) updateGalleryNavbar();
-  }
-
-  /* =========================================================
-     7. IMPORTATION MASSIVE PAR FILE D'ATTENTE (ZÉRO CRASH)
-  ========================================================= */
-  document.getElementById("file-importer").addEventListener("change", async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (!files.length || !currentFolderId) return;
-
-    const total = files.length;
-    for (let i = 0; i < total; i++) {
-      showProgress("Importation en cours...", i + 1, total);
-      const file = files[i];
-      const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|avi)$/i.test(file.name);
-      const isImage = file.type.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|heic)$/i.test(file.name);
-      if (!isVideo && !isImage) continue;
-
-      let thumb = null;
-      let duration = 0;
-      if (isImage) {
-        thumb = await generateImageThumb(file);
-      } else {
-        const res = await generateVideoThumb(file);
-        thumb = res.thumb;
-        duration = res.duration;
-      }
-
-      await dbPut("media", {
-        id: crypto.randomUUID(),
-        folderId: currentFolderId,
-        name: file.name,
-        type: isVideo ? "video" : "image",
-        mimeType: file.type || (isVideo ? "video/mp4" : "image/jpeg"),
-        blob: file,
-        thumb: thumb,
-        duration: duration,
-        createdAt: Date.now() + i
-      });
-
-      if ((i + 1) % 10 === 0 || i === total - 1) {
-        await renderGallery();
-      }
-      await sleep(15);
-    }
-    hideProgress();
-    await renderGallery();
-  });
-
-  /* =========================================================
-     8. SWIPE BORD GAUCHE IPHONE POUR RETOUR ARRIÈRE
-  ========================================================= */
-  let edgeSwipeStartX = 0, edgeSwipeStartY = 0, edgeSwipeActive = false;
-  document.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1 && e.touches[0].clientX < 32) {
-      edgeSwipeStartX = e.touches[0].clientX;
-      edgeSwipeStartY = e.touches[0].clientY;
-      edgeSwipeActive = true;
-    } else {
-      edgeSwipeActive = false;
-    }
-  }, { passive: true });
-
-  document.addEventListener("touchend", (e) => {
-    if (!edgeSwipeActive) return;
-    edgeSwipeActive = false;
-    const dx = e.changedTouches[0].clientX - edgeSwipeStartX;
-    const dy = Math.abs(e.changedTouches[0].clientY - edgeSwipeStartY);
-    if (dx > 85 && dy < 60) {
-      if (document.getElementById("media-viewer").style.display === "flex") {
-        closeMediaViewer();
-      } else if (currentFolderId) {
-        goHome();
-      }
-    }
-  }, { passive: true });
-
-  /* =========================================================
-     9. LECTEUR PLEIN ÉCRAN (ZOOM PINCH, SWIPE GAUCHE/DROITE, BAS POUR FERMER)
-  ========================================================= */
-  let viewerIndex = 0;
-  let viewerUrl = null;
-  let zoomScale = 1, panX = 0, panY = 0;
-  let initialPinchDist = 0, initialScale = 1;
-  let touchStartX = 0, touchStartY = 0, isDraggingViewer = false;
-
-  function openMediaViewer(index) {
-    viewerIndex = index;
-    document.getElementById("media-viewer").style.display = "flex";
-    renderViewerSlide();
-  }
-
-  function closeMediaViewer() {
-    if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
-    document.getElementById("viewer-stage").innerHTML = "";
-    document.getElementById("media-viewer").style.display = "none";
-  }
-
-  function renderViewerSlide() {
-    if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
-    zoomScale = 1; panX = 0; panY = 0;
-    const item = currentMediaList[viewerIndex];
-    if (!item) return closeMediaViewer();
-
-    document.getElementById("viewer-counter").textContent = `${viewerIndex + 1} / ${currentMediaList.length}`;
-    const stage = document.getElementById("viewer-stage");
-    viewerUrl = URL.createObjectURL(item.blob);
-
-    if (item.type === "image") {
-      stage.innerHTML = `<img id="viewer-img" src="${viewerUrl}" alt="">`;
-    } else {
-      stage.innerHTML = `<video id="viewer-vid" src="${viewerUrl}" controls autoplay playsinline></video>`;
-    }
-  }
-
-  const viewerStage = document.getElementById("viewer-stage");
-  viewerStage.addEventListener("touchstart", (e) => {
-    const img = document.getElementById("viewer-img");
-    if (e.touches.length === 2 && img) {
-      initialPinchDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      initialScale = zoomScale;
-    } else if (e.touches.length === 1) {
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-      isDraggingViewer = true;
-    }
-  }, { passive: true });
-
-  viewerStage.addEventListener("touchmove", (e) => {
-    const img = document.getElementById("viewer-img");
-    if (e.touches.length === 2 && img) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      zoomScale = Math.min(4, Math.max(1, initialScale * (dist / initialPinchDist)));
-      if (zoomScale === 1) { panX = 0; panY = 0; }
-      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-    } else if (e.touches.length === 1 && img && zoomScale > 1) {
-      panX += e.touches[0].clientX - touchStartX;
-      panY += e.touches[0].clientY - touchStartY;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-    }
-  }, { passive: true });
-
-  viewerStage.addEventListener("touchend", (e) => {
-    if (!isDraggingViewer || e.changedTouches.length !== 1 || zoomScale > 1.05) return;
-    isDraggingViewer = false;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-
-    if (dy > 90 && Math.abs(dx) < 70) {
-      closeMediaViewer();
-      return;
-    }
-    if (dx < -65 && Math.abs(dy) < 70 && viewerIndex < currentMediaList.length - 1) {
-      viewerIndex++;
-      renderViewerSlide();
-    } else if (dx > 65 && Math.abs(dy) < 70 && viewerIndex > 0) {
-      viewerIndex--;
-      renderViewerSlide();
-    }
-  }, { passive: true });
-
-  document.getElementById("viewer-close").onclick = closeMediaViewer;
-  document.getElementById("viewer-options").onclick = () => {
-    const item = currentMediaList[viewerIndex];
-    if (item) openSingleMediaOptionsModal(item);
-  };
-
-  /* =========================================================
-     10. DIAPORAMA ALÉATOIRE SANS DOUBLON (STORIES STYLE)
-  ========================================================= */
-  let slideshowQueue = [];
-  let slideshowIndex = 0;
-  let slideshowPhotoSec = 3;
-  let slideshowTimer = null;
-  let slideshowRaf = null;
-  let slideshowUrl = null;
-
-  async function openSlideshowSetup() {
-    const folders = await dbGetAll("folders");
-    if (folders.length === 0) return alert("Créez d'abord un dossier avec des médias.");
-
-    const html = `
-      <div class="sheet-title">Lancer un diaporama aléatoire</div>
-      <p style="font-size:13px; color:#8e8e93; margin-bottom:10px;">Sélectionnez les dossiers à mélanger :</p>
-      <div id="diapo-folders-list">
-        ${folders.map(f => `
-          <label class="check-row">
-            <span>${escapeHtml(f.name)}</span>
-            <input type="checkbox" value="${f.id}" checked style="width:20px; height:20px;">
-          </label>
-        `).join("")}
-      </div>
-      <p style="font-size:13px; color:#8e8e93; margin:14px 0 8px;">Durée par photo (secondes) :</p>
-      <input type="number" id="diapo-sec" class="form-input" value="3" min="1" max="60">
-      <button class="sheet-btn primary" id="start-diapo-btn">Démarrer le diaporama</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `;
-    openModal(html);
-
-    document.getElementById("start-diapo-btn").onclick = async () => {
-      const checkedIds = Array.from(document.querySelectorAll("#diapo-folders-list input:checked")).map(i => i.value);
-      if (checkedIds.length === 0) return alert("Cochez au moins un dossier.");
-      slideshowPhotoSec = Math.max(1, parseInt(document.getElementById("diapo-sec").value, 10) || 3);
-
-      const allMedia = await dbGetAll("media");
-      const folderMap = Object.fromEntries(folders.map(f => [f.id, f.name]));
-      const pool = allMedia
-        .filter(m => checkedIds.includes(m.folderId))
-        .map(m => ({ ...m, folderName: folderMap[m.folderId] || "" }));
-
-      if (pool.length === 0) return alert("Aucun média dans les dossiers sélectionnés.");
-
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-
-      slideshowQueue = pool;
-      slideshowIndex = 0;
-      closeModal();
-      startSlideshow();
-    };
-  }
-
-  function startSlideshow() {
-    const viewer = document.getElementById("slideshow-viewer");
-    viewer.style.display = "flex";
-    const bars = document.getElementById("story-bars");
-    const visibleSegments = Math.min(slideshowQueue.length, 40);
-    bars.innerHTML = Array.from({ length: visibleSegments }, () => `<div class="story-bar-bg"><div class="story-bar-fill"></div></div>`).join("");
-    playSlideshowItem();
-  }
-
-  function stopSlideshow() {
-    clearTimeout(slideshowTimer);
-    cancelAnimationFrame(slideshowRaf);
-    if (slideshowUrl) { URL.revokeObjectURL(slideshowUrl); slideshowUrl = null; }
-    document.getElementById("story-stage").innerHTML = "";
-    document.getElementById("slideshow-viewer").style.display = "none";
-  }
-
-  function playSlideshowItem() {
-    clearTimeout(slideshowTimer);
-    cancelAnimationFrame(slideshowRaf);
-    if (slideshowUrl) { URL.revokeObjectURL(slideshowUrl); slideshowUrl = null; }
-
-    if (slideshowIndex >= slideshowQueue.length) {
-      stopSlideshow();
-      return;
-    }
-
-    const item = slideshowQueue[slideshowIndex];
-    document.getElementById("story-folder-name").textContent = `${item.folderName} • ${slideshowIndex + 1}/${slideshowQueue.length}`;
-
-    const fills = document.querySelectorAll("#story-bars .story-bar-fill");
-    const segIndex = Math.floor((slideshowIndex / slideshowQueue.length) * fills.length);
-    fills.forEach((f, idx) => {
-      f.style.width = idx < segIndex ? "100%" : "0%";
-    });
-    const activeFill = fills[segIndex];
-
-    const stage = document.getElementById("story-stage");
-    slideshowUrl = URL.createObjectURL(item.blob);
-
-    if (item.type === "image") {
-      stage.innerHTML = `<img src="${slideshowUrl}" alt="">`;
-      const durationMs = slideshowPhotoSec * 1000;
-      const startTime = performance.now();
-
-      function tickPhoto(now) {
-        const elapsed = now - startTime;
-        const pct = Math.min(100, (elapsed / durationMs) * 100);
-        if (activeFill) activeFill.style.width = `${pct}%`;
-        if (elapsed < durationMs) {
-          slideshowRaf = requestAnimationFrame(tickPhoto);
-        } else {
-          slideshowIndex++;
-          playSlideshowItem();
-        }
-      }
-      slideshowRaf = requestAnimationFrame(tickPhoto);
-    } else {
-      stage.innerHTML = `<video id="story-vid" src="${slideshowUrl}" autoplay playsinline></video>`;
-      const vid = document.getElementById("story-vid");
-      vid.ontimeupdate = () => {
-        if (vid.duration && activeFill) {
-          activeFill.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
-        }
-      };
-      vid.onended = () => {
-        slideshowIndex++;
-        playSlideshowItem();
-      };
-    }
-  }
-
-  document.getElementById("story-close").onclick = stopSlideshow;
-  document.getElementById("story-prev").onclick = () => {
-    if (slideshowIndex > 0) { slideshowIndex--; playSlideshowItem(); }
-  };
-  document.getElementById("story-next").onclick = () => {
-    slideshowIndex++;
-    playSlideshowItem();
-  };
-
-  /* =========================================================
-     11. GESTION DES DOSSIERS, ACTIONS MULTIPLES & ZIP (PAR TRANCHES)
-  ========================================================= */
-  function openModal(html) {
-    document.getElementById("modal-sheet").innerHTML = html;
-    document.getElementById("modal-backdrop").classList.add("open");
-  }
-
-  window.closeModal = function() {
-    document.getElementById("modal-backdrop").classList.remove("open");
-  };
-
-  document.getElementById("modal-backdrop").addEventListener("click", (e) => {
-    if (e.target.id === "modal-backdrop") closeModal();
-  });
-
-  function promptCreateFolder() {
-    openModal(`
-      <div class="sheet-title">Nouveau dossier</div>
-      <input type="text" id="new-folder-name" class="form-input" placeholder="Nom du dossier (ex: Dossier 1)">
-      <button class="sheet-btn primary" id="confirm-create-folder">Créer</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("confirm-create-folder").onclick = async () => {
-      const name = document.getElementById("new-folder-name").value.trim();
-      if (!name) return;
-      await dbPut("folders", { id: crypto.randomUUID(), name, coverMediaId: null, createdAt: Date.now() });
-      closeModal();
-      renderFolders();
-    };
-  }
-
-  function openFolderOptionsModal(folder, items) {
-    openModal(`
-      <div class="sheet-title">${escapeHtml(folder.name)}</div>
-      <button class="sheet-btn" id="opt-rename-folder">Renommer le dossier</button>
-      <button class="sheet-btn" id="opt-cover-folder">Choisir la photo de couverture</button>
-      <button class="sheet-btn danger" id="opt-delete-folder">Supprimer le dossier</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-
-    document.getElementById("opt-rename-folder").onclick = () => {
-      openModal(`
-        <div class="sheet-title">Renommer</div>
-        <input type="text" id="rename-input" class="form-input" value="${escapeHtml(folder.name)}">
-        <button class="sheet-btn primary" id="save-rename">Enregistrer</button>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.getElementById("save-rename").onclick = async () => {
-        const val = document.getElementById("rename-input").value.trim();
-        if (val) {
-          folder.name = val;
-          await dbPut("folders", folder);
-          closeModal();
-          renderFolders();
-        }
-      };
-    };
-
-    document.getElementById("opt-cover-folder").onclick = () => {
-      const withThumb = items.filter(m => m.thumb);
-      if (withThumb.length === 0) return alert("Aucune miniature disponible dans ce dossier.");
-      const thumbsHtml = withThumb.map(m => `
-        <div class="media-item" data-mid="${m.id}" style="border-radius:8px;">
-          <img src="${trackUrl(m.thumb)}" alt="">
-        </div>
-      `).join("");
-      openModal(`
-        <div class="sheet-title">Choisir la couverture</div>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:14px;">${thumbsHtml}</div>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.querySelectorAll("#modal-sheet [data-mid]").forEach(el => {
-        el.onclick = async () => {
-          folder.coverMediaId = el.dataset.mid;
-          await dbPut("folders", folder);
-          closeModal();
-          renderFolders();
-        };
-      });
-    };
-
-    document.getElementById("opt-delete-folder").onclick = () => {
-      openModal(`
-        <div class="sheet-title">Supprimer « ${escapeHtml(folder.name)} » ?</div>
-        <p style="text-align:center; color:#8e8e93; font-size:14px; margin-bottom:16px;">Tous les médias à l'intérieur seront définitivement supprimés.</p>
-        <button class="sheet-btn danger" id="confirm-del-folder">Supprimer définitivement</button>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.getElementById("confirm-del-folder").onclick = async () => {
-        for (const m of items) await dbDelete("media", m.id);
-        await dbDelete("folders", folder.id);
-        closeModal();
-        renderFolders();
-      };
-    };
-  }
-
-  /* OPTIONS MÉDIA UNIQUE OU SÉLECTION MULTIPLE */
-  function openSingleMediaOptionsModal(item) {
-    openModal(`
-      <div class="sheet-title">Options du média</div>
-      <button class="sheet-btn" id="single-save">Enregistrer sur l'iPhone</button>
-      <button class="sheet-btn" id="single-move">Déplacer vers un dossier</button>
-      <button class="sheet-btn" id="single-copy">Copier vers un dossier</button>
-      <button class="sheet-btn danger" id="single-delete">Supprimer définitivement</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("single-save").onclick = () => { closeModal(); saveItemsToPhone([item]); };
-    document.getElementById("single-move").onclick = () => openTransferModal([item.id], "move", true);
-    document.getElementById("single-copy").onclick = () => openTransferModal([item.id], "copy", true);
-    document.getElementById("single-delete").onclick = () => confirmDeleteMedia([item.id], true);
-  }
-
-  async function openTransferModal(ids, mode, fromViewer = false) {
-    const folders = await dbGetAll("folders");
-    const targets = folders.filter(f => f.id !== currentFolderId || mode === "copy");
-    if (targets.length === 0) return alert("Créez un autre dossier d'abord.");
-
-    openModal(`
-      <div class="sheet-title">${mode === "move" ? "Déplacer" : "Copier"} vers...</div>
-      ${targets.map(f => `<button class="sheet-btn" data-target="${f.id}">${escapeHtml(f.name)}</button>`).join("")}
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-
-    document.querySelectorAll("#modal-sheet [data-target]").forEach(btn => {
-      btn.onclick = async () => {
-        const targetId = btn.dataset.target;
-        const all = await dbGetAll("media");
-        const toProcess = all.filter(m => ids.includes(m.id));
-        for (const item of toProcess) {
-          if (mode === "move") {
-            item.folderId = targetId;
-            await dbPut("media", item);
-          } else {
-            await dbPut("media", { ...item, id: crypto.randomUUID(), folderId: targetId, createdAt: Date.now() });
-          }
-        }
-        closeModal();
-        if (fromViewer) closeMediaViewer();
-        exitSelectionMode();
-        renderGallery();
-      };
-    });
-  }
-
-  function confirmDeleteMedia(ids, fromViewer = false) {
-    openModal(`
-      <div class="sheet-title">Supprimer ${ids.length} élément${ids.length > 1 ? "s" : ""} ?</div>
-      <p style="text-align:center; color:#8e8e93; font-size:14px; margin-bottom:16px;">Cette action est irréversible.</p>
-      <button class="sheet-btn danger" id="confirm-del-media">Supprimer définitivement</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("confirm-del-media").onclick = async () => {
-      for (const id of ids) await dbDelete("media", id);
-      closeModal();
-      if (fromViewer) closeMediaViewer();
-      exitSelectionMode();
-      renderGallery();
-    };
-  }
-
-  /* ENREGISTRER SUR IPHONE (PARTAGE NATIF IOS OU ZIP SI GROS LOT) */
-  async function saveItemsToPhone(items) {
-    if (!items.length) return;
-    if (items.length <= 15 && navigator.canShare) {
-      const files = items.map(m => new File([m.blob], m.name || `media_${m.id}.jpg`, { type: m.mimeType || "image/jpeg" }));
-      if (navigator.canShare({ files })) {
-        try {
-          await navigator.share({ files });
-          return;
-        } catch (err) {
-          if (err.name === "AbortError") return;
-        }
-      }
-    }
-    const zip = new JSZip();
-    items.forEach((m, idx) => zip.file(`${idx + 1}_${m.name || "fichier"}`, m.blob));
-    showProgress("Création du ZIP...", 1, 1);
-    const content = await zip.generateAsync({ type: "blob" });
-    hideProgress();
-    triggerDownload(content, `Selection_${items.length}_fichiers.zip`);
-  }
-
-  function triggerDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  }
-
-  /* BOUTONS BARRE DE SÉLECTION */
-  document.getElementById("sel-all").onclick = () => {
-    currentMediaList.forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-none").onclick = () => {
-    selectedIds.clear();
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-photos").onclick = () => {
-    selectedIds.clear();
-    currentMediaList.filter(m => m.type === "image").forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-videos").onclick = () => {
-    selectedIds.clear();
-    currentMediaList.filter(m => m.type === "video").forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-
-  document.getElementById("act-save-phone").onclick = () => {
-    const items = currentMediaList.filter(m => selectedIds.has(m.id));
-    saveItemsToPhone(items);
-  };
-  document.getElementById("act-move").onclick = () => {
-    if (selectedIds.size) openTransferModal(Array.from(selectedIds), "move");
-  };
-  document.getElementById("act-copy").onclick = () => {
-    if (selectedIds.size) openTransferModal(Array.from(selectedIds), "copy");
-  };
-  document.getElementById("act-delete").onclick = () => {
-    if (selectedIds.size) confirmDeleteMedia(Array.from(selectedIds));
-  };
-
-  /* FILTRES PHOTOS / VIDÉOS / TOUT */
-  document.querySelectorAll(".filter-tab").forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
-      currentFilter = tab.dataset.filter;
-      renderGallery();
-    };
-  });
-
-  /* =========================================================
-     12. RÉGLAGES : CHANGER MOT DE PASSE & IMPORT/EXPORT ZIP PAR TRANCHES
-  ========================================================= */
-  document.getElementById("dock-folders").onclick = goHome;
-  document.getElementById("dock-settings").onclick = () => {
-    openModal(`
-      <div class="sheet-title">Réglages</div>
-      <button class="sheet-btn" id="set-change-pin">Changer le code secret</button>
-      <button class="sheet-btn" id="set-export-zip">Exporter tout en ZIP (par dossiers)</button>
-      <button class="sheet-btn" id="set-import-zip">Importer un fichier ZIP (avec dossiers)</button>
-      <button class="sheet-btn" onclick="closeModal()">Fermer</button>
-    `);
-
-    document.getElementById("set-change-pin").onclick = () => {
-      closeModal();
-      pinChangeStep = 1;
-      currentPinInput = "";
-      updatePinDots();
-      document.getElementById("lock-title").textContent = "Code actuel";
-      document.getElementById("lock-subtitle").textContent = "Saisissez votre code actuel";
-      document.getElementById("lock-screen").classList.remove("hidden");
-    };
-
-    document.getElementById("set-export-zip").onclick = () => {
-      closeModal();
-      exportAllToChunkedZip();
-    };
-
-    document.getElementById("set-import-zip").onclick = () => {
-      closeModal();
-      document.getElementById("zip-importer").click();
-    };
-  };
-
-  async function exportAllToChunkedZip() {
-    const folders = await dbGetAll("folders");
-    const allMedia = await dbGetAll("media");
-    if (allMedia.length === 0) return alert("Aucune donnée à exporter.");
-
-    const folderMap = Object.fromEntries(folders.map(f => [f.id, f.name]));
-    const MAX_CHUNK_BYTES = 1.2 * 1024 * 1024 * 1024;
-    let zip = new JSZip();
-    let currentChunkBytes = 0;
-    let partNumber = 1;
-
-    for (let i = 0; i < allMedia.length; i++) {
-      const m = allMedia[i];
-      showProgress(`Préparation ZIP (Partie ${partNumber})...`, i + 1, allMedia.length);
-
-      if (currentChunkBytes > 0 && currentChunkBytes + m.blob.size > MAX_CHUNK_BYTES) {
-        const blobPart = await zip.generateAsync({ type: "blob" });
-        triggerDownload(blobPart, `Vault_Export_Partie_${partNumber}.zip`);
-        partNumber++;
-        zip = new JSZip();
-        currentChunkBytes = 0;
-      }
-
-      const folderName = (folderMap[m.folderId] || "Sans_Dossier").replace(/[\/\\:*?"<>|]/g, "_");
-      zip.folder(folderName).file(`${i + 1}_${m.name || "media"}`, m.blob);
-      currentChunkBytes += m.blob.size;
-    }
-
-    if (currentChunkBytes > 0) {
-      const finalBlob = await zip.generateAsync({ type: "blob" });
-      const filename = partNumber === 1 ? "Vault_Export_Complet.zip" : `Vault_Export_Partie_${partNumber}.zip`;
-      triggerDownload(finalBlob, filename);
-    }
-    hideProgress();
-  }
-
-  document.getElementById("zip-importer").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-
-    showProgress("Lecture de l'archive ZIP...", 0, 1);
-    const zip = await JSZip.loadAsync(file);
-    const existingFolders = await dbGetAll("folders");
-    const folderByName = Object.fromEntries(existingFolders.map(f => [f.name.toLowerCase(), f]));
-
-    const entries = [];
-    zip.forEach((relativePath, zipEntry) => {
-      if (!zipEntry.dir && !relativePath.startsWith("__MACOSX") && !relativePath.split("/").pop().startsWith(".")) {
-        entries.push({ relativePath, zipEntry });
-      }
-    });
-
-    for (let i = 0; i < entries.length; i++) {
-      showProgress("Extraction et classement...", i + 1, entries.length);
-      const { relativePath, zipEntry } = entries[i];
-      const parts = relativePath.split("/").filter(Boolean);
-      const fileName = parts.pop();
-      const folderName = parts.length > 0 ? parts[parts.length - 1] : "Import ZIP";
-
-      const ext = fileName.split(".").pop().toLowerCase();
-      const isVideo = ["mp4", "mov", "m4v", "webm", "avi"].includes(ext);
-      const isImage = ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext);
-      if (!isVideo && !isImage) continue;
-
-      let folder = folderByName[folderName.toLowerCase()];
-      if (!folder) {
-        folder = { id: crypto.randomUUID(), name: folderName, coverMediaId: null, createdAt: Date.now() };
-        await dbPut("folders", folder);
-        folderByName[folderName.toLowerCase()] = folder;
-      }
-
-      const rawBlob = await zipEntry.async("blob");
-      const mimeType = isVideo ? `video/${ext === "mov" ? "quicktime" : "mp4"}` : `image/${ext === "jpg" ? "jpeg" : ext}`;
-      const typedBlob = new Blob([rawBlob], { type: mimeType });
-
-      let thumb = null, duration = 0;
-      if (isImage) {
-        thumb = await generateImageThumb(typedBlob);
-      } else {
-        const res = await generateVideoThumb(typedBlob);
-        thumb = res.thumb;
-        duration = res.duration;
-      }
-
-      await dbPut("media", {
-        id: crypto.randomUUID(),
-        folderId: folder.id,
-        name: fileName,
-        type: isVideo ? "video" : "image",
-        mimeType,
-        blob: typedBlob,
-        thumb,
-        duration,
-        createdAt: Date.now() + i
-      });
-      await sleep(15);
-    }
-
-    hideProgress();
-    goHome();
-  });
-
-  /* =========================================================
-     13. INITIALISATION
-  ========================================================= */
-  (async () => {
-    await openDB();
-    await goHome();
-  })();
-})();
-</script>
-</body>
-</html>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const DEF='8a8afb2f9ae34722126cb8f474573b1ff6f578d6419b710de64aa805b9c16ee8',SALT='cf1:';
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(SALT+s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+let db,hold=0,cur=null,all=[],list=[],filt='all',sel=new Set(),selMode=false,lk=false;
+/* ---- base de données ---- */
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('coffre',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('f',{keyPath:'id'});d.createObjectStore('i',{keyPath:'id'}).createIndex('d','d');d.createObjectStore('b');d.createObjectStore('t')};r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>ko(r.error)});
+const T=(st,m,f)=>new Promise((ok,ko)=>{const t=db.transaction(st,m);let r;try{r=f(t)}catch(e){return ko(e)}t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ko(t.error)});
+const folders=()=>T('f','readonly',t=>t.objectStore('f').getAll()).then(a=>a.sort((x,y)=>x.at-y.at));
+const itemsOf=d=>T('i','readonly',t=>t.objectStore('i').index('d').getAll(d)).then(a=>a.sort((x,y)=>x.at-y.at));
+const blobOf=id=>T('b','readonly',t=>t.objectStore('b').get(id));
+const thOf=id=>T('t','readonly',t=>t.objectStore('t').get(id));
+const metaOf=id=>T('i','readonly',t=>t.objectStore('i').get(id));
+const putItem=(m,b,th)=>T(['i','b','t'],'readwrite',t=>{t.objectStore('i').put(m);if(th)t.objectStore('t').put(th,m.id);return t.objectStore('b').put(b,m.id)});
+const delItems=ids=>T(['i','b','t'],'readwrite',t=>{ids.forEach(i=>{t.objectStore('i').delete(i);t.objectStore('b').delete(i);t.objectStore('t').delete(i)})});
+const moveItems=(ids,d)=>T('i','readwrite',t=>{const s=t.objectStore('i');ids.forEach(id=>s.get(id).onsuccess=e=>{const m=e.target.result;if(m){m.d=d;s.put(m)}})});
+const putF=f=>T('f','readwrite',t=>t.objectStore('f').put(f));
+async function copyItems(ids,d,cb){let n=0;for(const id of ids){const m=await metaOf(id);await putItem({...m,id:crypto.randomUUID(),d,at:Date.now()+n},await blobOf(id),await thOf(id));cb&&cb(++n)}}
+async function fid(n,fm){if(fm[n])return fm[n];let f=(await folders()).find(x=>x.n===n);if(!f){f={id:crypto.randomUUID(),n,at:Date.now()};await putF(f)}return fm[n]=f.id}
+/* ---- médias ---- */
+const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',heic:'image/heic',heif:'image/heif',avif:'image/avif',bmp:'image/bmp',mp4:'video/mp4',mov:'video/quicktime',m4v:'video/mp4',webm:'video/webm','3gp':'video/3gpp'};
+const ext=n=>n.split('.').pop().toLowerCase();
+const mime=(n,t)=>t||MIME[ext(n)]||'';
+const kind=(n,t)=>{t=mime(n,t);return t.startsWith('video')?'v':t.startsWith('image')?'p':null};
+const cv=(s,w,h)=>{const k=Math.min(1,320/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*k|0);c.height=Math.max(1,h*k|0);c.getContext('2d').drawImage(s,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.7))};
+async function thumb(b,k){
+ try{
+  if(k==='p'){const i=await createImageBitmap(b),t=await cv(i,i.width,i.height);i.close&&i.close();return t}
+  const u=URL.createObjectURL(b),v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=u;
+  try{await new Promise((ok,ko)=>{v.onloadeddata=ok;v.onerror=ko;setTimeout(ko,8000)});
+   v.currentTime=Math.min(.3,(v.duration||1)/2);await new Promise(r=>{v.onseeked=r;setTimeout(r,3000)});
+   return await cv(v,v.videoWidth,v.videoHeight)}finally{URL.revokeObjectURL(u);v.removeAttribute('src');v.load()}
+ }catch(e){return null}}
+async function ingest(b,name,d,n){const k=kind(name,b.type);if(!k)return 0;const t=mime(name,b.type);if(b.type!==t)b=b.slice(0,b.size,t);
+ const m={id:crypto.randomUUID(),d,t:k,n:name,at:Date.now()+(n||0)};await putItem(m,b,await thumb(b,k));return m}
+const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;const i=e.target;io.unobserve(i);if(!i.dataset.id)return;const t=await thOf(i.dataset.id);if(t){i.onload=()=>URL.revokeObjectURL(i.src);i.src=URL.createObjectURL(t)}}),{rootMargin:'500px'});
+/* ---- progression / feuilles ---- */
+const P={show(t){$('#prog').classList.add('on');this.set(0,1,t)},set(n,N,t){$('#pt').textContent=t+' '+n+' / '+N;$('#pf').style.width=(N?n/N*100:0)+'%'},hide(){$('#prog').classList.remove('on')}};
+const gate=t=>new Promise(ok=>{$('#gt').textContent=t;$('#gate').classList.add('on');const f=v=>{$('#gate').classList.remove('on');ok(v)};$('#gb').onclick=()=>f(true);$('#gx').onclick=()=>f(false)});
+const sheet=(t,o)=>new Promise(ok=>{$('#pk').style.justifyContent='';const l=$('#pl');$('#ptit').textContent=t;l.innerHTML='';const d=v=>{$('#pk').classList.remove('on');ok(v)};o.forEach(([a,v,r])=>{const b=E('button','row'+(r?' d':''));b.textContent=a;b.onclick=()=>d(v);l.append(b)});$('#pc').onclick=()=>d(null);$('#pk').classList.add('on')});
+function askText(t,v){return new Promise(ok=>{const l=$('#pl'),k=$('#pk');$('#ptit').textContent=t;l.innerHTML='';const i=E('input');i.value=v||'';i.style.cssText='width:calc(100% - 32px);margin:0 16px 12px;padding:16px;border-radius:12px;border:1px solid #444;background:#000;color:#fff;font:inherit;-webkit-user-select:text;user-select:text';
+ const d=r=>{k.classList.remove('on');k.style.justifyContent='';ok(r)};const b=E('button','row');b.textContent='OK';b.style.cssText='justify-content:center;color:#0a84ff;font-weight:600';b.onclick=()=>d(i.value);
+ l.append(i,b);$('#pc').onclick=()=>d(null);k.style.justifyContent='flex-start';k.classList.add('on');setTimeout(()=>i.focus(),60)})}
+const sure=t=>sheet(t,[['Confirmer',1,1]]).then(Boolean),note=t=>sheet(t,[['OK',1]]);
+async function pick(t,ex){const fs=(await folders()).filter(f=>f.id!==ex);const v=await sheet(t,fs.map(f=>[f.n,f.id]).concat([['+ Nouveau dossier','new']]));if(v!=='new')return v;const n=await askText('Nom du dossier');return n&&n.trim()?fid(n.trim(),{}):null}
+const go=id=>$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));
+$$('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='hm'?home():go(b.dataset.go));
+const dl=f=>{const a=E('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
+async function share(fs){hold=Date.now()+3e5;try{if(navigator.canShare&&navigator.canShare({files:fs}))await navigator.share({files:fs});else fs.forEach(dl);return true}catch(e){if(e.name==='AbortError')return false;fs.forEach(dl);return true}}
+/* ---- accueil ---- */
+async function home(){go('hm');cur=null;const g=$('#hg');g.innerHTML='';const fs=await folders();
+ if(!fs.length)g.innerHTML='<p class="em">Aucun dossier.<br>Touchez + pour en créer un.</p>';
+ for(const f of fs){const ix=t=>t.objectStore('i').index('d');const id=f.cv||await T('i','readonly',t=>ix(t).getKey(f.id));const n=await T('i','readonly',t=>ix(t).count(f.id));
+  const c=E('div','fc','<div class="im"><img data-id="'+(id||'')+'"></div><span></span><small>'+n+' élément'+(n>1?'s':'')+'</small>');c.querySelector('span').textContent=f.n;g.append(c);io.observe(c.querySelector('img'));c.onclick=()=>openF(f)}}
+$('#bnf').onclick=async()=>{const n=await askText('Nom du dossier');if(n&&n.trim()){await fid(n.trim(),{});home()}};
+$('#bst').onclick=async()=>{go('st');try{const e=await navigator.storage.estimate();$('#sto').textContent='Espace utilisé : '+(e.usage/1e9).toFixed(2)+' Go sur '+(e.quota/1e9).toFixed(0)+' Go disponibles'}catch(x){}};
+async function setRd(){const u=await askText('Adresse de votre proxy (https://….workers.dev)',localStorage.rdu||'');if(u===null)return;if(u.trim())localStorage.rdu=u.trim().replace(/\/$/,'')+'/';else delete localStorage.rdu}
+$('#srd').onclick=setRd;$('#rx').onclick=()=>$('#rv').classList.remove('on');
+$('#rd').onclick=async()=>{const u=localStorage.rdu,f=$('#rf');
+ if(!u){const a=await sheet('Reddit dans l’app',[['Configurer le proxy (recommandé)','c'],['Ouvrir dans le navigateur','w']]);if(a==='c')await setRd();else if(a==='w'){hold=Date.now()+6e5;window.open('https://www.reddit.com/','_blank')}return}
+ if(f.dataset.u!==u){f.dataset.u=u;f.src=u}$('#rv').classList.add('on')};
+/* ---- dossier ---- */
+async function openF(f){cur=f;sel.clear();selMode=false;filt='all';all=await itemsOf(f.id);draw();go('fd');$('.sc',$('#fd'))&&($('#fd .sc').scrollTop=0)}
+function mk(m){const c=E('div','c','<img data-id="'+m.id+'" alt="">'+(m.t==='v'?'<i class="vi">▶</i>':'')+'<b class="ck"></b>');c.dataset.id=m.id;if(sel.has(m.id))c.classList.add('s');$('#fg').append(c);io.observe(c.firstChild)}
+function draw(){list=all.filter(m=>filt==='all'||m.t===filt);$('#fg').innerHTML='';list.forEach(mk);bar()}
+function added(m){all.push(m);if(filt==='all'||filt===m.t){list.push(m);mk(m)}}
+function bar(){$('#fb1').hidden=selMode;$('#fb2').hidden=!selMode;$('#tb').classList.toggle('on',selMode);$('#fg').classList.toggle('sm',selMode);const sn=sel.size+' sélectionné'+(sel.size>1?'s':'');$('#fn').textContent=selMode?sn:cur.n;$('#sa').textContent=list.length&&sel.size===list.length?'Aucun':'Tout';$$('#sg button').forEach(b=>b.classList.toggle('a',b.dataset.f===filt))}
+const paint=()=>{$$('#fg .c').forEach(c=>c.classList.toggle('s',sel.has(c.dataset.id)));bar()};
+$('#sg').onclick=e=>{const f=e.target.dataset.f;if(f){filt=f;draw()}};
+$('#bk').onclick=home;
+$('#sx').onclick=()=>{selMode=false;sel.clear();paint()};
+$('#sa').onclick=()=>{sel=list.length&&sel.size===list.length?new Set():new Set(list.map(m=>m.id));paint()};
+/* appui long = sélection ; toucher = ouvrir ; glisser = défiler */
+let pg=null;const fg=$('#fg');
+fg.addEventListener('contextmenu',e=>e.preventDefault());
+fg.addEventListener('pointerdown',e=>{const c=e.target.closest('.c');if(!c||(pg&&pg.t))return;pg={c,x:e.clientX,y:e.clientY,m:0,l:0};pg.t=setTimeout(()=>{if(pg&&!pg.m){pg.l=1;selMode=true;sel.add(c.dataset.id);paint();navigator.vibrate&&navigator.vibrate(15)}},600)});
+fg.addEventListener('pointermove',e=>{if(pg&&!pg.m&&Math.hypot(e.clientX-pg.x,e.clientY-pg.y)>8){pg.m=1;clearTimeout(pg.t)}});
+fg.addEventListener('pointerup',()=>{if(!pg)return;clearTimeout(pg.t);const p=pg;pg=null;if(p.m||p.l)return;const id=p.c.dataset.id;if(selMode){sel.has(id)?sel.delete(id):sel.add(id);paint()}else vopen(list.findIndex(m=>m.id===id),list)});
+fg.addEventListener('pointercancel',()=>{if(pg){clearTimeout(pg.t);pg=null}});
+let ex=null;const fdv=$('#fd');
+fdv.addEventListener('touchstart',e=>{ex=e.touches[0].clientX<24?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+fdv.addEventListener('touchend',e=>{if(!ex)return;const t=e.changedTouches[0];if(t.clientX-ex.x>70&&Math.abs(t.clientY-ex.y)<80)home();ex=null},{passive:true});
+$('#bim').onclick=()=>{hold=Date.now()+3e5;$('#fi').click()};
+$('#sim').onclick=()=>{hold=Date.now()+3e5;$('#fi').click()};
+$('#fi').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
+$('#bmn').onclick=async()=>{const a=await sheet(cur.n,[['Sélectionner',1],['Renommer',2],['Supprimer le dossier',3,1]]);
+ if(a===1){selMode=true;paint()}
+ else if(a===2){const n=await askText('Nouveau nom',cur.n);if(n&&n.trim()){cur.n=n.trim();await putF(cur);bar()}}
+ else if(a===3&&await sure('Supprimer le dossier et tout son contenu ?')){await delItems(all.map(m=>m.id));await T('f','readwrite',t=>t.objectStore('f').delete(cur.id));home()}};
+/* ---- actions sur la sélection ---- */
+$('#tb').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
+ if(a==='tp'||a==='tv'){sel=new Set(list.filter(m=>m.t===a[1]).map(m=>m.id));paint()}
+ else if(await act(a,[...sel]))draw()};
+async function act(a,ids){
+ if(!ids.length)return 0;const S=new Set(ids);
+ if(a==='del'){if(!await sure('Supprimer définitivement '+ids.length+' élément(s) de l’app ?'))return 0;await delItems(ids)}
+ else if(a==='mv'||a==='cp'){const d=await pick(a==='mv'?'Déplacer vers':'Copier vers',cur.id);if(!d)return 0;
+  if(a==='mv')await moveItems(ids,d);else{P.show('Copie');try{await copyItems(ids,d,n=>P.set(n,ids.length,'Copie'))}finally{P.hide()}}}
+ else if(a==='cv'){cur.cv=ids[0];await putF(cur)}
+ else if(a==='sv'){await save(ids);return 1}
+ if((a==='mv'||a==='del')){all=all.filter(m=>!S.has(m.id));if(S.has(cur.cv)){cur.cv=null;await putF(cur)}}
+ selMode=false;sel.clear();return 1}
+async function save(ids){const B=20;
+ for(let i=0;i<ids.length;i+=B){const fs=[];
+  for(const id of ids.slice(i,i+B)){const m=await metaOf(id),b=await blobOf(id);fs.push(new File([b],m.n,{type:b.type||mime(m.n)}))}
+  if(!await gate('Enregistrer '+(i+1)+' à '+Math.min(i+B,ids.length)+' sur '+ids.length+'. Choisissez « Enregistrer l’image » ou « Enregistrer la vidéo ».'))break;
+  if(!await share(fs))break}}
+/* ---- import ---- */
+async function importFiles(fl){if(!fl.length)return;P.show('Import');let wl;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ const fm={};let n=0,ko=0;
+ for(const f of fl){try{
+   if(/\.zip$/i.test(f.name)||f.type==='application/zip')await importZip(f,fm);
+   else{const d=cur?cur.id:await fid('Importé',fm),m=await ingest(f,f.name,d,n);if(m&&cur&&cur.id===d)added(m);else if(!m)ko++}
+  }catch(e){ko++;console.error(e)}
+  P.set(++n,fl.length,'Import')}
+ P.hide();try{wl&&wl.release()}catch(e){}
+ if(ko)note(ko+' fichier(s) non importé(s) (format non reconnu ou ZIP > 4 Go).');
+ if(cur)bar();else home()}
+async function importZip(F,fm){
+ const rd=async(o,l)=>new DataView(await F.slice(o,o+l).arrayBuffer());
+ const tl=Math.min(F.size,66000),tail=await rd(F.size-tl,tl);let e=-1;
+ for(let i=tl-22;i>=0;i--)if(tail.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('zip');
+ const N=tail.getUint16(e+10,true),sz=tail.getUint32(e+12,true),off=tail.getUint32(e+16,true);
+ if(off===0xFFFFFFFF||N===0xFFFF)throw new Error('zip64');
+ const cd=await rd(off,sz),dc=new TextDecoder();let p=0;
+ for(let i=0;i<N;i++){
+  if(cd.getUint32(p,true)!==0x02014b50)break;
+  const me=cd.getUint16(p+10,true),cs=cd.getUint32(p+20,true),nl=cd.getUint16(p+28,true),el=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true),lo=cd.getUint32(p+42,true);
+  const name=dc.decode(new Uint8Array(cd.buffer,p+46,nl));p+=46+nl+el+cl;
+  const ps=name.split('/'),bn=ps.pop();
+  if(!bn||ps.includes('__MACOSX')||bn[0]==='.'||!kind(bn))continue;
+  const lh=await rd(lo,30),st=lo+30+lh.getUint16(26,true)+lh.getUint16(28,true);let b=F.slice(st,st+cs);
+  if(me===8)b=await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();else if(me!==0)continue;
+  const d=await fid(ps.length?ps.join(' / '):'Importé',fm),m=await ingest(b,bn,d,i);
+  if(m&&cur&&cur.id===d)added(m);
+  P.set(i+1,N,'ZIP')}}
+/* ---- export ZIP (par parties d’environ 1 Go) ---- */
+const CT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+async function crc(b){let c=-1;const r=b.stream().getReader();for(;;){const{done,value}=await r.read();if(done)break;for(let i=0;i<value.length;i++)c=CT[(c^value[i])&255]^(c>>>8)}return(c^-1)>>>0}
+const u16=n=>[n&255,n>>8&255],u32=n=>[n&255,n>>8&255,n>>16&255,n>>>24&255];
+$('#sex').onclick=async()=>{
+ const jobs=[];for(const f of await folders()){const used={};for(const m of await itemsOf(f.id)){let n=m.n;const k=used[n]=(used[n]||0)+1;if(k>1){const x=n.lastIndexOf('.');n=x>0?n.slice(0,x)+'_'+k+n.slice(x):n+'_'+k}jobs.push([f.n.replace(/[\/\\]/g,'-'),n,m.id])}}
+ if(!jobs.length)return note('Rien à exporter.');
+ P.show('Export');const parts=[],enc=new TextEncoder();let cu=[],cd=[],off=0,cnt=0;
+ const flush=()=>{if(!cnt)return;const c=new Blob(cd);parts.push(new Blob([...cu,c,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(cnt),...u16(cnt),...u32(c.size),...u32(off),0,0])]));cu=[];cd=[];off=0;cnt=0};
+ try{for(let i=0;i<jobs.length;i++){const[fd,n,id]=jobs[i],b=await blobOf(id);if(b.size>=0xFFFFFFFF)continue;
+  if(cnt&&off+b.size>1e9)flush();
+  const nm=enc.encode(fd+'/'+n),c=await crc(b),s=u32(b.size);
+  cu.push(new Uint8Array([0x50,0x4b,3,4,20,0,0,8,0,0,0,0,33,0,...u32(c),...s,...s,...u16(nm.length),0,0]),nm,b);
+  cd.push(new Uint8Array([0x50,0x4b,1,2,20,0,20,0,0,8,0,0,0,0,33,0,...u32(c),...s,...s,...u16(nm.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off)]),nm);
+  off+=30+nm.length+b.size;cnt++;P.set(i+1,jobs.length,'Export')}
+  flush()}finally{P.hide()}
+ for(let i=0;i<parts.length;i++){const f=new File([parts[i]],'Coffre-'+(i+1)+'-sur-'+parts.length+'.zip',{type:'application/zip'});
+  if(!await gate('Archive '+(i+1)+' sur '+parts.length+' prête. Enregistrez-la dans Fichiers.'))break;if(!await share([f]))break}};
+/* ---- visionneuse ---- */
+let vi=0,vl=[],vu=null,z={s:1,x:0,y:0};
+function vopen(i,l){vl=l;vi=i;$('#vw').classList.add('on');vshow()}
+async function vshow(){const m=vl[vi],st=$('#vs');$('#vw').classList.toggle('vid',m.t==='v');$('#vc').textContent=(vi+1)+' / '+vl.length;st.innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;z={s:1,x:0,y:0};
+ const b=await blobOf(m.id);if(vl[vi]!==m||!b)return;vu=URL.createObjectURL(b);
+ let el;if(m.t==='v'){el=E('video');el.src=vu;el.controls=true;el.autoplay=true;el.playsInline=true}else{el=new Image();el.src=vu;el.draggable=false}st.append(el)}
+function vclose(){$$('#vs video').forEach(v=>v.pause());$('#vs').innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;$('#vw').classList.remove('on')}
+$('#vx').onclick=vclose;
+$('#vm').onclick=async()=>{const m=vl[vi],a=await sheet('Options',[['Déplacer vers un dossier','mv'],['Copier vers un dossier','cp'],['Enregistrer dans Photos','sv'],['Définir comme couverture','cv'],['Supprimer','del',1]]);if(!a)return;
+ const ok=await act(a,[m.id]);draw();if(ok&&(a==='mv'||a==='del')){vl=vl.filter(x=>x!==m);if(!vl.length)return vclose();vi=Math.min(vi,vl.length-1);vshow()}};
+const ap=()=>{const e=$('#vs').firstChild;if(e)e.style.transform='translate('+z.x+'px,'+z.y+'px) scale('+z.s+')'};
+let g=null,lastTap=0;const vs=$('#vs');
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+vs.addEventListener('touchstart',e=>{const t=e.touches;
+ if(e.target.tagName==='VIDEO'&&t[0].clientY>innerHeight-240){g=null;return}
+ if(t.length===2){g={...(g||{}),pz:1,d:dist(t),s:z.s}}
+ else if(!g||!g.pz)g={x:t[0].clientX,y:t[0].clientY,zx:z.x,zy:z.y,lx:t[0].clientX,ly:t[0].clientY,pz:0}},{passive:true});
+vs.addEventListener('touchmove',e=>{if(!g)return;e.preventDefault();const t=e.touches;
+ if(t.length===2&&g.d){z.s=Math.min(6,Math.max(1,g.s*dist(t)/g.d));ap()}
+ else if(t.length===1&&!g.pz){g.lx=t[0].clientX;g.ly=t[0].clientY;if(z.s>1){z.x=g.zx+g.lx-g.x;z.y=g.zy+g.ly-g.y;ap()}}},{passive:false});
+vs.addEventListener('touchend',e=>{if(!g||e.touches.length)return;
+ if(z.s<1.05){z={s:1,x:0,y:0};ap()}
+ const dx=g.lx-g.x,dy=g.ly-g.y,pz=g.pz,x0=g.x;g=null;if(pz||z.s>1)return;
+ if(Math.abs(dx)<10&&Math.abs(dy)<10){const n=Date.now();if(n-lastTap<300&&$('#vs img')){z={s:2.5,x:0,y:0};ap()}lastTap=n;return}
+ if(dy>90&&dy>Math.abs(dx)*1.2)vclose();
+ else if(x0<24&&dx>70)vclose();
+ else if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.2){const n=vi+(dx<0?1:-1);if(n>=0&&n<vl.length){vi=n;vshow()}}},{passive:true});
+/* ---- diaporama ---- */
+let ss=null;
+$('#bss').onclick=async()=>{go('sw');const l=$('#sl');l.innerHTML='';for(const f of await folders()){const n=await T('i','readonly',t=>t.objectStore('i').index('d').count(f.id));if(!n)continue;
+ const r=E('label','row','<input type="checkbox" value="'+f.id+'" style="width:22px;height:22px"><span></span><small style="margin-left:auto;color:var(--m)">'+n+'</small>');r.querySelector('span').textContent=f.n;l.append(r)}};
+$('#sgo').onclick=async()=>{const ids=$$('#sl input:checked').map(i=>i.value);if(!ids.length)return note('Cochez au moins un dossier.');
+ const pool=[];for(const d of ids){const a=await itemsOf(d);if(a.length)pool.push(a)}
+ ss={pool,sec:Math.max(1,+$('#sd').value||3),h:[],i:-1,k:0,u:null,r:0};$('#ss').classList.add('on');ssGo(1)};
+async function ssGo(d){const S=ss;if(!S)return;cancelAnimationFrame(S.r);
+ if(d>0){if(S.i<S.h.length-1)S.i++;else{let m,n=0;const last=S.h[S.h.length-1];do{const a=S.pool[Math.random()*S.pool.length|0];m=a[Math.random()*a.length|0]}while(m===last&&++n<12);S.h.push(m);if(S.h.length>60){S.h.shift()}S.i=S.h.length-1}}
+ else if(S.i>0)S.i--;
+ const m=S.h[S.i],k=++S.k,b=await blobOf(m.id);if(!ss||k!==S.k||!b)return;
+ if(S.u)URL.revokeObjectURL(S.u);S.u=URL.createObjectURL(b);const st=$('#sst'),bar=$('#sb i');st.innerHTML='';bar.style.width='0';let el;
+ if(m.t==='v'){el=E('video');el.src=S.u;el.playsInline=true;el.onended=()=>{if(S.k===k)ssGo(1)};st.append(el);try{await el.play()}catch(e){el.muted=true;el.play().catch(()=>{})}
+  const f=()=>{if(S.k!==k||!ss)return;bar.style.width=(el.duration?el.currentTime/el.duration*100:0)+'%';S.r=requestAnimationFrame(f)};f()}
+ else{el=new Image();el.src=S.u;st.append(el);const t0=performance.now(),f=n=>{if(S.k!==k||!ss)return;const p=(n-t0)/(S.sec*1000);bar.style.width=Math.min(100,p*100)+'%';if(p>=1)ssGo(1);else S.r=requestAnimationFrame(f)};S.r=requestAnimationFrame(f)}}
+function ssClose(){if(!ss)return;cancelAnimationFrame(ss.r);$$('#sst video').forEach(v=>v.pause());$('#sst').innerHTML='';if(ss.u)URL.revokeObjectURL(ss.u);ss=null;$('#ss').classList.remove('on')}
+let sp=null;const ssv=$('#ss');
+ssv.addEventListener('pointerdown',e=>{sp={x:e.clientX,y:e.clientY}});
+ssv.addEventListener('pointerup',e=>{if(!sp)return;const dx=e.clientX-sp.x,dy=e.clientY-sp.y;sp=null;
+ if(dy>90&&dy>Math.abs(dx))return ssClose();if(Math.abs(dx)<12&&Math.abs(dy)<12&&!e.target.closest('#sxx'))ssGo(e.clientX<innerWidth*.4?-1:1)});
+$('#sxx').onclick=e=>{e.stopPropagation();ssClose()};
+/* ---- code secret ---- */
+let pcb=null;
+['1','2','3','4','5','6','7','8','9','','0','x'].forEach(k=>{const b=E('button',k===''||k==='x'?'z':'',k==='x'?'⌫':k);if(k==='')b.style.visibility='hidden';b.onclick=()=>pcb&&pcb(k);$('#pad').append(b)});
+function askCode(t,nc){return new Promise(ok=>{let v='';const o=$('#pd');$('#pt2').textContent=t;$('#pcx').style.visibility=nc?'hidden':'visible';
+ const dots=()=>$('#dots').innerHTML=[0,1,2,3].map(i=>'<i class="'+(i<v.length?'f':'')+'"></i>').join('');dots();o.classList.add('on');
+ const end=r=>{pcb=null;o.classList.remove('on');ok(r)};
+ $('#pcx').onclick=()=>end(null);
+ pcb=k=>{if(k==='x')v=v.slice(0,-1);else if(v.length<4)v+=k;dots();if(v.length===4){const r=v;pcb=null;setTimeout(()=>end(r),120)}}})}
+async function lock(){if(lk)return;lk=true;$$('video').forEach(v=>v.pause());vclose();ssClose();$('#pk').classList.remove('on');$('#rv').classList.remove('on');$('#gate').classList.remove('on');
+ for(;;){const c=await askCode('Entrez le code',1);if(await sha(c)===(localStorage.ph||DEF))break;const d=$('#dots');d.classList.add('sk');setTimeout(()=>d.classList.remove('sk'),400)}
+ lk=false}
+$('#slk').onclick=()=>{hold=0;lock()};
+$('#sco').onclick=async()=>{const a=await askCode('Code actuel');if(a===null)return;if(await sha(a)!==(localStorage.ph||DEF))return note('Code incorrect.');
+ const n=await askCode('Nouveau code');if(n===null)return;const c=await askCode('Confirmez le nouveau code');if(c===null)return;
+ if(c!==n)return note('Les deux codes ne correspondent pas.');localStorage.ph=await sha(n);note('Code modifié.')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&Date.now()>hold)lock()});
+addEventListener('pageshow',e=>{if(e.persisted&&Date.now()>hold)lock()});
+/* ---- démarrage ---- */
+lock();
+idb().then(()=>{try{navigator.storage.persist()}catch(e){}home()}).catch(()=>note('Stockage indisponible : ouvrez l’app depuis l’écran d’accueil.'));
+</script></body></html>
