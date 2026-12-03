@@ -9,7 +9,6 @@
   <meta name="theme-color" content="#000000" />
   <title>Vault</title>
 
-  <!-- JSZip pour l'export et l'import ZIP avec conservation des dossiers -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <style>
@@ -1266,7 +1265,7 @@
               </div>
               <div>
                 <div>Exporter tout en ZIP</div>
-                <div style="font-size:12px;color:var(--text-secondary);">Conserve tous les dossiers et médias</div>
+                <div id="export-zip-status" style="font-size:12px;color:var(--text-secondary);">Conserve tous les dossiers et médias (mode économe RAM)</div>
               </div>
             </div>
             <span style="color:var(--text-secondary);">›</span>
@@ -1637,7 +1636,7 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
     function formatDuration(sec) {
@@ -1669,7 +1668,7 @@
 
         const guard = setTimeout(() => {
           finish({ thumbBlob: type.startsWith("image/") ? blob : null, duration: 0 });
-        }, 1800);
+        }, 1600);
 
         const url = URL.createObjectURL(blob);
 
@@ -1678,14 +1677,14 @@
           img.onload = () => {
             try {
               const canvas = document.createElement("canvas");
-              const size = 280;
+              const size = 240;
               const scale = Math.min(size / img.width, size / img.height, 1);
               canvas.width = Math.max(1, Math.round(img.width * scale));
               canvas.height = Math.max(1, Math.round(img.height * scale));
               const ctx = canvas.getContext("2d");
               ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
               URL.revokeObjectURL(url);
-              canvas.toBlob((thumbBlob) => finish({ thumbBlob: thumbBlob || blob, duration: 0 }), "image/jpeg", 0.75);
+              canvas.toBlob((thumbBlob) => finish({ thumbBlob: thumbBlob || blob, duration: 0 }), "image/jpeg", 0.72);
             } catch {
               URL.revokeObjectURL(url);
               finish({ thumbBlob: blob, duration: 0 });
@@ -1712,15 +1711,15 @@
           video.onseeked = () => {
             try {
               const canvas = document.createElement("canvas");
-              const size = 280;
-              const scale = Math.min(size / (video.videoWidth || 280), size / (video.videoHeight || 280), 1);
-              canvas.width = Math.max(1, Math.round((video.videoWidth || 280) * scale));
-              canvas.height = Math.max(1, Math.round((video.videoHeight || 280) * scale));
+              const size = 240;
+              const scale = Math.min(size / (video.videoWidth || 240), size / (video.videoHeight || 240), 1);
+              canvas.width = Math.max(1, Math.round((video.videoWidth || 240) * scale));
+              canvas.height = Math.max(1, Math.round((video.videoHeight || 240) * scale));
               const ctx = canvas.getContext("2d");
               ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
               const dur = video.duration || 0;
               URL.revokeObjectURL(url);
-              canvas.toBlob((thumbBlob) => finish({ thumbBlob, duration: dur }), "image/jpeg", 0.72);
+              canvas.toBlob((thumbBlob) => finish({ thumbBlob, duration: dur }), "image/jpeg", 0.7);
             } catch {
               URL.revokeObjectURL(url);
               finish({ thumbBlob: null, duration: video.duration || 0 });
@@ -1766,7 +1765,7 @@
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && pinMode === "unlock") {
+      if (document.hidden && pinMode === "unlock" && !isExportingZip) {
         lockApp("unlock", "Entrez le code");
       }
     });
@@ -1956,7 +1955,7 @@
     document.getElementById("btn-save-reddit-media").onclick = startRedditMediaSaveFlow;
 
     /* ==========================================================================
-       7. FOLDERS & LARGE FOLDER MEDIA ENGINE (500+ ITEMS SAFE)
+       7. FOLDERS & LARGE FOLDER MEDIA ENGINE (MEMORY SAFE)
        ========================================================================== */
     let foldersCache = [];
     let currentFolderId = null;
@@ -2426,7 +2425,7 @@
           grid.appendChild(createThumbElement(record));
         }
 
-        if (i % 6 === 5) {
+        if (i % 5 === 4) {
           await sleep(16);
         }
       }
@@ -2467,7 +2466,7 @@
         a.click();
         a.remove();
 
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
         await sleep(220);
       }
 
@@ -3088,8 +3087,10 @@
     };
 
     /* ==========================================================================
-       11. SETTINGS: CHANGE PIN, STORAGE QUOTA, ZIP EXPORT & ZIP IMPORT
+       11. SETTINGS: CHANGE PIN, STORAGE QUOTA, LOW-RAM ZIP EXPORT & IMPORT
        ========================================================================== */
+    let isExportingZip = false;
+
     document.getElementById("btn-change-pin").onclick = () => {
       lockApp("verify_old", "Entrez votre code actuel");
     };
@@ -3144,37 +3145,88 @@
       }
     }
 
+    function getMediaMetaById(mediaId) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("media", "readonly");
+        const req = tx.objectStore("media").get(mediaId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
     document.getElementById("btn-export-zip").onclick = async () => {
+      if (isExportingZip) return;
       if (typeof JSZip === "undefined") {
         showToast("Librairie ZIP indisponible hors-ligne");
         return;
       }
-      showToast("Préparation de l'archive ZIP...");
-      const zip = new JSZip();
-      const folders = await dbGetAll("folders");
-      const allMedia = await dbGetAll("media");
 
-      for (const folder of folders) {
-        const safeFolderName = folder.name.replace(/[\/\\:*?"<>|]/g, "_");
-        const folderZip = zip.folder(safeFolderName);
-        const items = allMedia.filter(m => m.folderId === folder.id);
-        items.forEach((item, idx) => {
-          const ext = item.type.split("/")[1] || (item.type.startsWith("video/") ? "mp4" : "jpg");
-          const fileName = item.name || `media_${idx + 1}.${ext}`;
-          folderZip.file(fileName, item.blob);
+      isExportingZip = true;
+      const statusEl = document.getElementById("export-zip-status");
+      const origStatus = statusEl.textContent;
+
+      try {
+        const folders = await dbGetAll("folders");
+        const tx = db.transaction("media", "readonly");
+        const allKeys = await new Promise((resolve, reject) => {
+          const req = tx.objectStore("media").getAllKeys();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = (e) => reject(e.target.error);
         });
-      }
 
-      const zipBlob = await zip.generateAsync({ type: "blob", streamFiles: true });
-      const url = URL.createObjectURL(zipBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Vault_Export_${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 8000);
-      showToast("Export ZIP terminé");
+        if (allKeys.length === 0) {
+          showToast("Aucun média à exporter");
+          isExportingZip = false;
+          return;
+        }
+
+        const folderNameById = new Map();
+        folders.forEach(f => {
+          folderNameById.set(f.id, f.name.replace(/[\/\\:*?"<>|]/g, "_") || "Dossier");
+        });
+
+        const zip = new JSZip();
+        const usedNames = new Map();
+
+        for (let i = 0; i < allKeys.length; i++) {
+          const item = await getMediaMetaById(allKeys[i]);
+          if (item && item.blob) {
+            const folderName = folderNameById.get(item.folderId) || "Sans_dossier";
+            const ext = (item.type && item.type.split("/")[1]) || (item.type && item.type.startsWith("video/") ? "mp4" : "jpg");
+            const safeExt = ext.replace(/[^a-z0-9]/gi, "") || "jpg";
+            const baseName = (item.name || `media_${i + 1}.${safeExt}`).replace(/[\/\\:*?"<>|]/g, "_");
+            const entryKey = `${folderName}/${baseName}`;
+            const count = usedNames.get(entryKey) || 0;
+            usedNames.set(entryKey, count + 1);
+            const finalName = count > 0 ? `${baseName.replace(/(\.[^.]+)$/, "")}_${count}$1` : baseName;
+
+            zip.file(`${folderName}/${finalName}`, item.blob, { compression: "STORE" });
+          }
+
+          if (i % 10 === 9 || i === allKeys.length - 1) {
+            const pct = Math.round(((i + 1) / allKeys.length) * 100);
+            statusEl.textContent = `Préparation ZIP... ${i + 1} / ${allKeys.length} (${pct}%)`;
+            await sleep(16);
+          }
+        }
+
+        statusEl.textContent = "Finalisation de l'archive ZIP...";
+        const zipBlob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Vault_Export_${new Date().toISOString().slice(0, 10)}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 6000);
+        showToast("Export ZIP terminé");
+      } catch (err) {
+        showToast("Erreur export ZIP (mémoire saturée)");
+      } finally {
+        statusEl.textContent = origStatus;
+        isExportingZip = false;
+      }
     };
 
     document.getElementById("btn-import-zip").onclick = () => document.getElementById("zip-file-input").click();
@@ -3235,7 +3287,7 @@
             createdAt: Date.now() + importedCount
           });
           importedCount++;
-          if (importedCount % 8 === 0) await sleep(12);
+          if (importedCount % 6 === 0) await sleep(14);
         }
 
         renderFolders();
