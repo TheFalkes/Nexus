@@ -399,6 +399,9 @@
       background: var(--surface-2);
       position: relative;
       overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .media-item img {
@@ -407,6 +410,14 @@
       object-fit: cover;
       display: block;
       pointer-events: none;
+    }
+
+    .media-fallback-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 6px;
+      text-align: center;
+      word-break: break-all;
     }
 
     .video-badge {
@@ -567,6 +578,7 @@
       justify-content: center;
       overflow: hidden;
       position: relative;
+      padding: 16px;
     }
 
     .viewer-stage img {
@@ -876,8 +888,8 @@
     </nav>
   </div>
 
-  <!-- INPUTS CACHÉS -->
-  <input type="file" id="file-importer" multiple accept="image/*,video/*" style="display:none;" />
+  <!-- INPUTS CACHÉS (TOUS FORMATS AUTORISÉS) -->
+  <input type="file" id="file-importer" multiple accept="*/*" style="display:none;" />
   <input type="file" id="zip-importer" accept=".zip,application/zip" style="display:none;" />
 
   <!-- LECTEUR PLEIN ÉCRAN (PHOTO ZOOMABLE & VIDÉO) -->
@@ -914,7 +926,7 @@
   ========================================================= */
   const DEFAULT_HASH = "5b697282df7a44230864437a0821d72986f8406b769c9a1797bad56e269ffb7a";
   let currentPinInput = "";
-  let pinChangeStep = 0; // 0 = unlock, 1 = verify old, 2 = new, 3 = confirm new
+  let pinChangeStep = 0;
   let tempNewPin = "";
 
   async function sha256(str) {
@@ -1015,7 +1027,6 @@
     }
   });
 
-  // Verrouillage automatique dès que l'app passe en arrière-plan ou est fermée
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && pinChangeStep === 0) {
       lockApp();
@@ -1023,7 +1034,47 @@
   });
 
   /* =========================================================
-     2. BASE DE DONNÉES INDEXEDDB (STOCKAGE HAUTE CAPACITÉ)
+     2. DÉTECTION UNIVERSELLE DES FORMATS PHOTO & VIDÉO
+  ========================================================= */
+  const VIDEO_EXTS = new Set(["mp4", "mov", "m4v", "webm", "avi", "mkv", "3gp", "3g2", "flv", "wmv", "ts", "mts", "m2ts", "ogv", "mpg", "mpeg", "f4v", "vob"]);
+  const IMAGE_EXTS = new Set(["jpg", "jpeg", "jpe", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "dib", "svg", "tif", "tiff", "ico", "jfif"]);
+
+  function detectMediaKind(fileName = "", mimeType = "") {
+    const mime = (mimeType || "").toLowerCase();
+    const ext = (fileName.split(".").pop() || "").toLowerCase();
+
+    if (mime.startsWith("video/") || VIDEO_EXTS.has(ext)) {
+      return "video";
+    }
+    if (mime.startsWith("image/") || IMAGE_EXTS.has(ext)) {
+      return "image";
+    }
+    return null;
+  }
+
+  function inferMimeType(fileName = "", mimeType = "", kind = "image") {
+    if (mimeType && mimeType.length > 3) return mimeType;
+    const ext = (fileName.split(".").pop() || "").toLowerCase();
+    if (kind === "video") {
+      if (ext === "mov") return "video/quicktime";
+      if (ext === "webm") return "video/webm";
+      if (ext === "ogv") return "video/ogg";
+      return "video/mp4";
+    }
+    if (ext === "jpg" || ext === "jpeg" || ext === "jfif") return "image/jpeg";
+    if (ext === "png") return "image/png";
+    if (ext === "gif") return "image/gif";
+    if (ext === "webp") return "image/webp";
+    if (ext === "heic") return "image/heic";
+    if (ext === "heif") return "image/heif";
+    if (ext === "avif") return "image/avif";
+    if (ext === "bmp") return "image/bmp";
+    if (ext === "svg") return "image/svg+xml";
+    return "image/jpeg";
+  }
+
+  /* =========================================================
+     3. BASE DE DONNÉES INDEXEDDB
   ========================================================= */
   const DB_NAME = "VaultMediaDB_v1";
   const DB_VERSION = 1;
@@ -1054,7 +1105,7 @@
   function dbGetAll(storeName) {
     return new Promise((resolve, reject) => {
       const req = dbTx(storeName).getAll();
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
   }
@@ -1063,1062 +1114,33 @@
     return new Promise((resolve, reject) => {
       const idx = dbTx("media").index("folderId");
       const req = idx.getAll(folderId);
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
   }
 
   function dbPut(storeName, item) {
     return new Promise((resolve, reject) => {
-      const req = dbTx(storeName, "readwrite").put(item);
-      req.onsuccess = () => resolve();
+      const tx = db.transaction(storeName, "readwrite");
+      const req = tx.objectStore(storeName).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
       req.onerror = () => reject(req.error);
     });
   }
 
   function dbDelete(storeName, id) {
     return new Promise((resolve, reject) => {
-      const req = dbTx(storeName, "readwrite").delete(id);
-      req.onsuccess = () => resolve();
+      const tx = db.transaction(storeName, "readwrite");
+      const req = tx.objectStore(storeName).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
       req.onerror = () => reject(req.error);
     });
   }
 
   /* =========================================================
-     3. GÉNÉRATION DE MINIATURES LÉGÈRES (ANTI-CRASH RAM)
+     4. GÉNÉRATION DE MINIATURES SÉCURISÉE (SANS BLOQUER)
   ========================================================= */
   function generateImageThumb(blob) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 360;
-        let w = img.width, h = img.height;
-        if (w > h) { if (w > maxSide) { h *= maxSide / w; w = maxSide; } }
-        else { if (h > maxSide) { w *= maxSide / h; h = maxSide; } }
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(w));
-        canvas.height = Math.max(1, Math.round(h));
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
-        canvas.toBlob(b => resolve(b || blob), "image/jpeg", 0.72);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); resolve(blob); };
-      img.src = url;
-    });
-  }
-
-  function generateVideoThumb(blob) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      const video = document.createElement("video");
-      video.preload = "metadata";
-      video.muted = true;
-      video.playsInline = true;
-      let done = false;
-      const finish = (thumbBlob, duration) => {
-        if (done) return;
-        done = true;
-        URL.revokeObjectURL(url);
-        resolve({ thumb: thumbBlob, duration: duration || 0 });
-      };
-      video.onloadeddata = () => {
-        video.currentTime = Math.min(0.2, (video.duration || 1) / 2);
-      };
-      video.onseeked = () => {
-        const maxSide = 360;
-        let w = video.videoWidth || 320, h = video.videoHeight || 320;
-        if (w > h) { if (w > maxSide) { h *= maxSide / w; w = maxSide; } }
-        else { if (h > maxSide) { w *= maxSide / h; h = maxSide; } }
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(w));
-        canvas.height = Math.max(1, Math.round(h));
-        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(b => finish(b, video.duration), "image/jpeg", 0.72);
-      };
-      video.onerror = () => finish(null, 0);
-      setTimeout(() => finish(null, video.duration), 4000);
-      video.src = url;
-    });
-  }
-
-  /* =========================================================
-     4. ÉTAT GLOBAL & GESTION DES URLS MÉMOIRE
-  ========================================================= */
-  let currentFolderId = null;
-  let currentFilter = "all";
-  let currentMediaList = [];
-  let selectionMode = false;
-  let selectedIds = new Set();
-  let activeObjectUrls = [];
-
-  function trackUrl(blob) {
-    if (!blob) return "";
-    const u = URL.createObjectURL(blob);
-    activeObjectUrls.push(u);
-    return u;
-  }
-
-  function revokeTrackedUrls() {
-    activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
-    activeObjectUrls = [];
-  }
-
-  function showProgress(label, current, total) {
-    const banner = document.getElementById("progress-banner");
-    banner.style.display = "block";
-    document.getElementById("progress-label").textContent = label;
-    const pct = total > 0 ? Math.round((current / total) * 100) : 0;
-    document.getElementById("progress-count").textContent = `${current} / ${total} (${pct}%)`;
-    document.getElementById("progress-fill").style.width = `${pct}%`;
-  }
-
-  function hideProgress() {
-    document.getElementById("progress-banner").style.display = "none";
-  }
-
-  /* =========================================================
-     5. RENDU DES DOSSIERS (ACCUEIL)
-  ========================================================= */
-  async function renderFolders() {
-    revokeTrackedUrls();
-    const folders = await dbGetAll("folders");
-    const allMedia = await dbGetAll("media");
-    const grid = document.getElementById("folders-grid");
-    const empty = document.getElementById("folders-empty");
-    grid.innerHTML = "";
-
-    if (folders.length === 0) {
-      empty.style.display = "block";
-      return;
-    }
-    empty.style.display = "none";
-
-    for (const folder of folders) {
-      const items = allMedia.filter(m => m.folderId === folder.id);
-      let coverBlob = null;
-      if (folder.coverMediaId) {
-        const chosen = items.find(m => m.id === folder.coverMediaId);
-        if (chosen) coverBlob = chosen.thumb;
-      }
-      if (!coverBlob && items.length > 0) {
-        coverBlob = items[items.length - 1].thumb;
-      }
-
-      const card = document.createElement("div");
-      card.className = "folder-card";
-      card.innerHTML = `
-        <div class="folder-cover">
-          ${coverBlob ? `<img src="${trackUrl(coverBlob)}" alt="">` : `<svg class="folder-cover-placeholder" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`}
-        </div>
-        <div class="folder-info">
-          <div class="folder-meta">
-            <div class="folder-name">${escapeHtml(folder.name)}</div>
-            <div class="folder-count">${items.length} élément${items.length > 1 ? "s" : ""}</div>
-          </div>
-          <button class="folder-more-btn" aria-label="Options dossier">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-          </button>
-        </div>
-      `;
-
-      card.querySelector(".folder-cover").addEventListener("click", () => openFolder(folder.id));
-      card.querySelector(".folder-meta").addEventListener("click", () => openFolder(folder.id));
-      card.querySelector(".folder-more-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        openFolderOptionsModal(folder, items);
-      });
-
-      grid.appendChild(card);
-    }
-  }
-
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-  }
-
-  async function goHome() {
-    currentFolderId = null;
-    exitSelectionMode();
-    document.getElementById("view-gallery").style.display = "none";
-    document.getElementById("view-folders").style.display = "block";
-    document.getElementById("nav-title").textContent = "Dossiers";
-    document.getElementById("nav-left").innerHTML = `
-      <button class="icon-btn" id="btn-slideshow-open">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        <span>Diapo</span>
-      </button>`;
-    document.getElementById("nav-right").innerHTML = `<button class="icon-btn primary" id="btn-new-folder">+ Dossier</button>`;
-    document.getElementById("btn-slideshow-open").onclick = openSlideshowSetup;
-    document.getElementById("btn-new-folder").onclick = promptCreateFolder;
-    await renderFolders();
-  }
-
-  async function openFolder(folderId) {
-    currentFolderId = folderId;
-    currentFilter = "all";
-    exitSelectionMode();
-    const folders = await dbGetAll("folders");
-    const folder = folders.find(f => f.id === folderId);
-    if (!folder) return goHome();
-
-    document.getElementById("view-folders").style.display = "none";
-    document.getElementById("view-gallery").style.display = "block";
-    document.getElementById("nav-title").textContent = folder.name;
-
-    updateGalleryNavbar();
-    document.querySelectorAll(".filter-tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "all"));
-    await renderGallery();
-  }
-
-  function updateGalleryNavbar() {
-    if (selectionMode) {
-      document.getElementById("nav-left").innerHTML = `<button class="icon-btn ghost" id="btn-cancel-sel">Annuler</button>`;
-      document.getElementById("nav-right").innerHTML = `<span style="font-size:13px; color:#8e8e93;">${selectedIds.size} sélect.</span>`;
-      document.getElementById("btn-cancel-sel").onclick = exitSelectionMode;
-      document.getElementById("selection-toolbar").classList.add("visible");
-      document.getElementById("bottom-dock-main").style.display = "none";
-      document.getElementById("bottom-dock-selection").style.display = "flex";
-    } else {
-      document.getElementById("nav-left").innerHTML = `<button class="icon-btn ghost" id="btn-back-folders">‹ Dossiers</button>`;
-      document.getElementById("nav-right").innerHTML = `<button class="icon-btn primary" id="btn-import-media">+ Importer</button>`;
-      document.getElementById("btn-back-folders").onclick = goHome;
-      document.getElementById("btn-import-media").onclick = () => document.getElementById("file-importer").click();
-      document.getElementById("selection-toolbar").classList.remove("visible");
-      document.getElementById("bottom-dock-main").style.display = "flex";
-      document.getElementById("bottom-dock-selection").style.display = "none";
-    }
-  }
-
-  /* =========================================================
-     6. RENDU GALERIE & GESTES TACTILES CALIBRÉS (ANTI-SCROLL ACCIDENTEL)
-  ========================================================= */
-  async function renderGallery() {
-    revokeTrackedUrls();
-    const allInFolder = await dbGetByFolder(currentFolderId);
-    allInFolder.sort((a, b) => a.createdAt - b.createdAt);
-
-    currentMediaList = allInFolder.filter(m => {
-      if (currentFilter === "image") return m.type === "image";
-      if (currentFilter === "video") return m.type === "video";
-      return true;
-    });
-
-    const grid = document.getElementById("media-grid");
-    const empty = document.getElementById("gallery-empty");
-    grid.innerHTML = "";
-    grid.classList.toggle("selection-mode", selectionMode);
-
-    if (currentMediaList.length === 0) {
-      empty.style.display = "block";
-      return;
-    }
-    empty.style.display = "none";
-
-    const frag = document.createDocumentFragment();
-    currentMediaList.forEach((item, index) => {
-      const cell = document.createElement("div");
-      cell.className = "media-item" + (selectedIds.has(item.id) ? " selected" : "");
-      cell.dataset.id = item.id;
-      cell.dataset.index = index;
-
-      const thumbUrl = item.thumb ? trackUrl(item.thumb) : "";
-      const durText = item.type === "video" ? formatDuration(item.duration) : "";
-
-      cell.innerHTML = `
-        ${thumbUrl ? `<img src="${thumbUrl}" loading="lazy" alt="">` : ""}
-        ${item.type === "video" ? `<div class="video-badge">▶ ${durText}</div>` : ""}
-        <div class="select-circle">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </div>
-      `;
-
-      attachMediaTouchHandlers(cell, item, index);
-      frag.appendChild(cell);
-    });
-    grid.appendChild(frag);
-  }
-
-  function formatDuration(sec) {
-    if (!sec || isNaN(sec)) return "";
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s.toString().padStart(2, "0")}`;
-  }
-
-  function attachMediaTouchHandlers(el, item, index) {
-    let startX = 0, startY = 0;
-    let moved = false;
-    let longPressTimer = null;
-    let longPressTriggered = false;
-
-    el.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1) return;
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      moved = false;
-      longPressTriggered = false;
-
-      longPressTimer = setTimeout(() => {
-        if (!moved) {
-          longPressTriggered = true;
-          if (navigator.vibrate) navigator.vibrate(25);
-          if (!selectionMode) {
-            selectionMode = true;
-            selectedIds.clear();
-          }
-          toggleSelectItem(item.id, el);
-          updateGalleryNavbar();
-          document.getElementById("media-grid").classList.add("selection-mode");
-        }
-      }, 600);
-    }, { passive: true });
-
-    el.addEventListener("touchmove", (e) => {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 12 || dy > 12) {
-        moved = true;
-        clearTimeout(longPressTimer);
-      }
-    }, { passive: true });
-
-    el.addEventListener("touchend", (e) => {
-      clearTimeout(longPressTimer);
-      if (moved || longPressTriggered) return;
-      e.preventDefault();
-      if (selectionMode) {
-        toggleSelectItem(item.id, el);
-        updateGalleryNavbar();
-      } else {
-        openMediaViewer(index);
-      }
-    });
-
-    el.addEventListener("touchcancel", () => clearTimeout(longPressTimer));
-  }
-
-  function toggleSelectItem(id, cellEl) {
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-      if (cellEl) cellEl.classList.remove("selected");
-    } else {
-      selectedIds.add(id);
-      if (cellEl) cellEl.classList.add("selected");
-    }
-  }
-
-  function exitSelectionMode() {
-    selectionMode = false;
-    selectedIds.clear();
-    const grid = document.getElementById("media-grid");
-    if (grid) {
-      grid.classList.remove("selection-mode");
-      grid.querySelectorAll(".media-item.selected").forEach(el => el.classList.remove("selected"));
-    }
-    if (currentFolderId) updateGalleryNavbar();
-  }
-
-  /* =========================================================
-     7. IMPORTATION MASSIVE PAR FILE D'ATTENTE (ZÉRO CRASH)
-  ========================================================= */
-  document.getElementById("file-importer").addEventListener("change", async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (!files.length || !currentFolderId) return;
-
-    const total = files.length;
-    for (let i = 0; i < total; i++) {
-      showProgress("Importation en cours...", i + 1, total);
-      const file = files[i];
-      const isVideo = file.type.startsWith("video/");
-      const isImage = file.type.startsWith("image/");
-      if (!isVideo && !isImage) continue;
-
-      let thumb = null;
-      let duration = 0;
-      if (isImage) {
-        thumb = await generateImageThumb(file);
-      } else {
-        const res = await generateVideoThumb(file);
-        thumb = res.thumb;
-        duration = res.duration;
-      }
-
-      await dbPut("media", {
-        id: crypto.randomUUID(),
-        folderId: currentFolderId,
-        name: file.name,
-        type: isVideo ? "video" : "image",
-        mimeType: file.type,
-        blob: file,
-        thumb: thumb,
-        duration: duration,
-        createdAt: Date.now() + i
-      });
-
-      if ((i + 1) % 10 === 0 || i === total - 1) {
-        await renderGallery();
-      }
-    }
-    hideProgress();
-  });
-
-  /* =========================================================
-     8. SWIPE BORD GAUCHE IPHONE POUR RETOUR ARRIÈRE
-  ========================================================= */
-  let edgeSwipeStartX = 0, edgeSwipeStartY = 0, edgeSwipeActive = false;
-  document.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1 && e.touches[0].clientX < 32) {
-      edgeSwipeStartX = e.touches[0].clientX;
-      edgeSwipeStartY = e.touches[0].clientY;
-      edgeSwipeActive = true;
-    } else {
-      edgeSwipeActive = false;
-    }
-  }, { passive: true });
-
-  document.addEventListener("touchend", (e) => {
-    if (!edgeSwipeActive) return;
-    edgeSwipeActive = false;
-    const dx = e.changedTouches[0].clientX - edgeSwipeStartX;
-    const dy = Math.abs(e.changedTouches[0].clientY - edgeSwipeStartY);
-    if (dx > 85 && dy < 60) {
-      if (document.getElementById("media-viewer").style.display === "flex") {
-        closeMediaViewer();
-      } else if (currentFolderId) {
-        goHome();
-      }
-    }
-  }, { passive: true });
-
-  /* =========================================================
-     9. LECTEUR PLEIN ÉCRAN (ZOOM PINCH, SWIPE GAUCHE/DROITE, BAS POUR FERMER)
-  ========================================================= */
-  let viewerIndex = 0;
-  let viewerUrl = null;
-  let zoomScale = 1, panX = 0, panY = 0;
-  let initialPinchDist = 0, initialScale = 1;
-  let touchStartX = 0, touchStartY = 0, isDraggingViewer = false;
-
-  function openMediaViewer(index) {
-    viewerIndex = index;
-    document.getElementById("media-viewer").style.display = "flex";
-    renderViewerSlide();
-  }
-
-  function closeMediaViewer() {
-    if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
-    document.getElementById("viewer-stage").innerHTML = "";
-    document.getElementById("media-viewer").style.display = "none";
-  }
-
-  function renderViewerSlide() {
-    if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
-    zoomScale = 1; panX = 0; panY = 0;
-    const item = currentMediaList[viewerIndex];
-    if (!item) return closeMediaViewer();
-
-    document.getElementById("viewer-counter").textContent = `${viewerIndex + 1} / ${currentMediaList.length}`;
-    const stage = document.getElementById("viewer-stage");
-    viewerUrl = URL.createObjectURL(item.blob);
-
-    if (item.type === "image") {
-      stage.innerHTML = `<img id="viewer-img" src="${viewerUrl}" alt="">`;
-    } else {
-      stage.innerHTML = `<video id="viewer-vid" src="${viewerUrl}" controls autoplay playsinline></video>`;
-    }
-  }
-
-  const viewerStage = document.getElementById("viewer-stage");
-  viewerStage.addEventListener("touchstart", (e) => {
-    const img = document.getElementById("viewer-img");
-    if (e.touches.length === 2 && img) {
-      initialPinchDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      initialScale = zoomScale;
-    } else if (e.touches.length === 1) {
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-      isDraggingViewer = true;
-    }
-  }, { passive: true });
-
-  viewerStage.addEventListener("touchmove", (e) => {
-    const img = document.getElementById("viewer-img");
-    if (e.touches.length === 2 && img) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      zoomScale = Math.min(4, Math.max(1, initialScale * (dist / initialPinchDist)));
-      if (zoomScale === 1) { panX = 0; panY = 0; }
-      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-    } else if (e.touches.length === 1 && img && zoomScale > 1) {
-      panX += e.touches[0].clientX - touchStartX;
-      panY += e.touches[0].clientY - touchStartY;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-    }
-  }, { passive: true });
-
-  viewerStage.addEventListener("touchend", (e) => {
-    if (!isDraggingViewer || e.changedTouches.length !== 1 || zoomScale > 1.05) return;
-    isDraggingViewer = false;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-
-    // Glissement haut vers bas -> Ferme le média
-    if (dy > 90 && Math.abs(dx) < 70) {
-      closeMediaViewer();
-      return;
-    }
-    // Droite à gauche -> Suivant
-    if (dx < -65 && Math.abs(dy) < 70 && viewerIndex < currentMediaList.length - 1) {
-      viewerIndex++;
-      renderViewerSlide();
-    }
-    // Gauche à droite -> Précédent
-    else if (dx > 65 && Math.abs(dy) < 70 && viewerIndex > 0) {
-      viewerIndex--;
-      renderViewerSlide();
-    }
-  }, { passive: true });
-
-  document.getElementById("viewer-close").onclick = closeMediaViewer;
-  document.getElementById("viewer-options").onclick = () => {
-    const item = currentMediaList[viewerIndex];
-    if (item) openSingleMediaOptionsModal(item);
-  };
-
-  /* =========================================================
-     10. DIAPORAMA ALÉATOIRE SANS DOUBLON (STORIES STYLE)
-  ========================================================= */
-  let slideshowQueue = [];
-  let slideshowIndex = 0;
-  let slideshowPhotoSec = 3;
-  let slideshowTimer = null;
-  let slideshowRaf = null;
-  let slideshowUrl = null;
-
-  async function openSlideshowSetup() {
-    const folders = await dbGetAll("folders");
-    if (folders.length === 0) return alert("Créez d'abord un dossier avec des médias.");
-
-    const html = `
-      <div class="sheet-title">Lancer un diaporama aléatoire</div>
-      <p style="font-size:13px; color:#8e8e93; margin-bottom:10px;">Sélectionnez les dossiers à mélanger :</p>
-      <div id="diapo-folders-list">
-        ${folders.map(f => `
-          <label class="check-row">
-            <span>${escapeHtml(f.name)}</span>
-            <input type="checkbox" value="${f.id}" checked style="width:20px; height:20px;">
-          </label>
-        `).join("")}
-      </div>
-      <p style="font-size:13px; color:#8e8e93; margin:14px 0 8px;">Durée par photo (secondes) :</p>
-      <input type="number" id="diapo-sec" class="form-input" value="3" min="1" max="60">
-      <button class="sheet-btn primary" id="start-diapo-btn">Démarrer le diaporama</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `;
-    openModal(html);
-
-    document.getElementById("start-diapo-btn").onclick = async () => {
-      const checkedIds = Array.from(document.querySelectorAll("#diapo-folders-list input:checked")).map(i => i.value);
-      if (checkedIds.length === 0) return alert("Cochez au moins un dossier.");
-      slideshowPhotoSec = Math.max(1, parseInt(document.getElementById("diapo-sec").value, 10) || 3);
-
-      const allMedia = await dbGetAll("media");
-      const folderMap = Object.fromEntries(folders.map(f => [f.id, f.name]));
-      const pool = allMedia
-        .filter(m => checkedIds.includes(m.folderId))
-        .map(m => ({ ...m, folderName: folderMap[m.folderId] || "" }));
-
-      if (pool.length === 0) return alert("Aucun média dans les dossiers sélectionnés.");
-
-      // Mélange Fisher-Yates strict : aucune photo ne passe 2 fois
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-
-      slideshowQueue = pool;
-      slideshowIndex = 0;
-      closeModal();
-      startSlideshow();
-    };
-  }
-
-  function startSlideshow() {
-    const viewer = document.getElementById("slideshow-viewer");
-    viewer.style.display = "flex";
-    const bars = document.getElementById("story-bars");
-    const visibleSegments = Math.min(slideshowQueue.length, 40);
-    bars.innerHTML = Array.from({ length: visibleSegments }, () => `<div class="story-bar-bg"><div class="story-bar-fill"></div></div>`).join("");
-    playSlideshowItem();
-  }
-
-  function stopSlideshow() {
-    clearTimeout(slideshowTimer);
-    cancelAnimationFrame(slideshowRaf);
-    if (slideshowUrl) { URL.revokeObjectURL(slideshowUrl); slideshowUrl = null; }
-    document.getElementById("story-stage").innerHTML = "";
-    document.getElementById("slideshow-viewer").style.display = "none";
-  }
-
-  function playSlideshowItem() {
-    clearTimeout(slideshowTimer);
-    cancelAnimationFrame(slideshowRaf);
-    if (slideshowUrl) { URL.revokeObjectURL(slideshowUrl); slideshowUrl = null; }
-
-    if (slideshowIndex >= slideshowQueue.length) {
-      stopSlideshow();
-      return;
-    }
-
-    const item = slideshowQueue[slideshowIndex];
-    document.getElementById("story-folder-name").textContent = `${item.folderName} • ${slideshowIndex + 1}/${slideshowQueue.length}`;
-
-    const fills = document.querySelectorAll("#story-bars .story-bar-fill");
-    const segIndex = Math.floor((slideshowIndex / slideshowQueue.length) * fills.length);
-    fills.forEach((f, idx) => {
-      f.style.width = idx < segIndex ? "100%" : "0%";
-    });
-    const activeFill = fills[segIndex];
-
-    const stage = document.getElementById("story-stage");
-    slideshowUrl = URL.createObjectURL(item.blob);
-
-    if (item.type === "image") {
-      stage.innerHTML = `<img src="${slideshowUrl}" alt="">`;
-      const durationMs = slideshowPhotoSec * 1000;
-      const startTime = performance.now();
-
-      function tickPhoto(now) {
-        const elapsed = now - startTime;
-        const pct = Math.min(100, (elapsed / durationMs) * 100);
-        if (activeFill) activeFill.style.width = `${pct}%`;
-        if (elapsed < durationMs) {
-          slideshowRaf = requestAnimationFrame(tickPhoto);
-        } else {
-          slideshowIndex++;
-          playSlideshowItem();
-        }
-      }
-      slideshowRaf = requestAnimationFrame(tickPhoto);
-    } else {
-      stage.innerHTML = `<video id="story-vid" src="${slideshowUrl}" autoplay playsinline></video>`;
-      const vid = document.getElementById("story-vid");
-      vid.ontimeupdate = () => {
-        if (vid.duration && activeFill) {
-          activeFill.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
-        }
-      };
-      vid.onended = () => {
-        slideshowIndex++;
-        playSlideshowItem();
-      };
-    }
-  }
-
-  document.getElementById("story-close").onclick = stopSlideshow;
-  document.getElementById("story-prev").onclick = () => {
-    if (slideshowIndex > 0) { slideshowIndex--; playSlideshowItem(); }
-  };
-  document.getElementById("story-next").onclick = () => {
-    slideshowIndex++;
-    playSlideshowItem();
-  };
-
-  /* =========================================================
-     11. GESTION DES DOSSIERS, ACTIONS MULTIPLES & ZIP (PAR TRANCHES)
-  ========================================================= */
-  function openModal(html) {
-    document.getElementById("modal-sheet").innerHTML = html;
-    document.getElementById("modal-backdrop").classList.add("open");
-  }
-
-  window.closeModal = function() {
-    document.getElementById("modal-backdrop").classList.remove("open");
-  };
-
-  document.getElementById("modal-backdrop").addEventListener("click", (e) => {
-    if (e.target.id === "modal-backdrop") closeModal();
-  });
-
-  function promptCreateFolder() {
-    openModal(`
-      <div class="sheet-title">Nouveau dossier</div>
-      <input type="text" id="new-folder-name" class="form-input" placeholder="Nom du dossier (ex: Dossier 1)">
-      <button class="sheet-btn primary" id="confirm-create-folder">Créer</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("confirm-create-folder").onclick = async () => {
-      const name = document.getElementById("new-folder-name").value.trim();
-      if (!name) return;
-      await dbPut("folders", { id: crypto.randomUUID(), name, coverMediaId: null, createdAt: Date.now() });
-      closeModal();
-      renderFolders();
-    };
-  }
-
-  function openFolderOptionsModal(folder, items) {
-    openModal(`
-      <div class="sheet-title">${escapeHtml(folder.name)}</div>
-      <button class="sheet-btn" id="opt-rename-folder">Renommer le dossier</button>
-      <button class="sheet-btn" id="opt-cover-folder">Choisir la photo de couverture</button>
-      <button class="sheet-btn danger" id="opt-delete-folder">Supprimer le dossier</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-
-    document.getElementById("opt-rename-folder").onclick = () => {
-      openModal(`
-        <div class="sheet-title">Renommer</div>
-        <input type="text" id="rename-input" class="form-input" value="${escapeHtml(folder.name)}">
-        <button class="sheet-btn primary" id="save-rename">Enregistrer</button>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.getElementById("save-rename").onclick = async () => {
-        const val = document.getElementById("rename-input").value.trim();
-        if (val) {
-          folder.name = val;
-          await dbPut("folders", folder);
-          closeModal();
-          renderFolders();
-        }
-      };
-    };
-
-    document.getElementById("opt-cover-folder").onclick = () => {
-      if (items.length === 0) return alert("Ce dossier est vide.");
-      const thumbsHtml = items.map(m => `
-        <div class="media-item" data-mid="${m.id}" style="border-radius:8px;">
-          <img src="${trackUrl(m.thumb)}" alt="">
-        </div>
-      `).join("");
-      openModal(`
-        <div class="sheet-title">Choisir la couverture</div>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:14px;">${thumbsHtml}</div>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.querySelectorAll("#modal-sheet [data-mid]").forEach(el => {
-        el.onclick = async () => {
-          folder.coverMediaId = el.dataset.mid;
-          await dbPut("folders", folder);
-          closeModal();
-          renderFolders();
-        };
-      });
-    };
-
-    document.getElementById("opt-delete-folder").onclick = () => {
-      openModal(`
-        <div class="sheet-title">Supprimer « ${escapeHtml(folder.name)} » ?</div>
-        <p style="text-align:center; color:#8e8e93; font-size:14px; margin-bottom:16px;">Tous les médias à l'intérieur seront définitivement supprimés.</p>
-        <button class="sheet-btn danger" id="confirm-del-folder">Supprimer définitivement</button>
-        <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      document.getElementById("confirm-del-folder").onclick = async () => {
-        for (const m of items) await dbDelete("media", m.id);
-        await dbDelete("folders", folder.id);
-        closeModal();
-        renderFolders();
-      };
-    };
-  }
-
-  /* OPTIONS MÉDIA UNIQUE OU SÉLECTION MULTIPLE */
-  function openSingleMediaOptionsModal(item) {
-    openModal(`
-      <div class="sheet-title">Options du média</div>
-      <button class="sheet-btn" id="single-save">Enregistrer sur l'iPhone</button>
-      <button class="sheet-btn" id="single-move">Déplacer vers un dossier</button>
-      <button class="sheet-btn" id="single-copy">Copier vers un dossier</button>
-      <button class="sheet-btn danger" id="single-delete">Supprimer définitivement</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("single-save").onclick = () => { closeModal(); saveItemsToPhone([item]); };
-    document.getElementById("single-move").onclick = () => openTransferModal([item.id], "move", true);
-    document.getElementById("single-copy").onclick = () => openTransferModal([item.id], "copy", true);
-    document.getElementById("single-delete").onclick = () => confirmDeleteMedia([item.id], true);
-  }
-
-  async function openTransferModal(ids, mode, fromViewer = false) {
-    const folders = await dbGetAll("folders");
-    const targets = folders.filter(f => f.id !== currentFolderId || mode === "copy");
-    if (targets.length === 0) return alert("Créez un autre dossier d'abord.");
-
-    openModal(`
-      <div class="sheet-title">${mode === "move" ? "Déplacer" : "Copier"} vers...</div>
-      ${targets.map(f => `<button class="sheet-btn" data-target="${f.id}">${escapeHtml(f.name)}</button>`).join("")}
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-
-    document.querySelectorAll("#modal-sheet [data-target]").forEach(btn => {
-      btn.onclick = async () => {
-        const targetId = btn.dataset.target;
-        const all = await dbGetAll("media");
-        const toProcess = all.filter(m => ids.includes(m.id));
-        for (const item of toProcess) {
-          if (mode === "move") {
-            item.folderId = targetId;
-            await dbPut("media", item);
-          } else {
-            await dbPut("media", { ...item, id: crypto.randomUUID(), folderId: targetId, createdAt: Date.now() });
-          }
-        }
-        closeModal();
-        if (fromViewer) closeMediaViewer();
-        exitSelectionMode();
-        renderGallery();
-      };
-    });
-  }
-
-  function confirmDeleteMedia(ids, fromViewer = false) {
-    openModal(`
-      <div class="sheet-title">Supprimer ${ids.length} élément${ids.length > 1 ? "s" : ""} ?</div>
-      <p style="text-align:center; color:#8e8e93; font-size:14px; margin-bottom:16px;">Cette action est irréversible.</p>
-      <button class="sheet-btn danger" id="confirm-del-media">Supprimer définitivement</button>
-      <button class="sheet-btn" onclick="closeModal()">Annuler</button>
-    `);
-    document.getElementById("confirm-del-media").onclick = async () => {
-      for (const id of ids) await dbDelete("media", id);
-      closeModal();
-      if (fromViewer) closeMediaViewer();
-      exitSelectionMode();
-      renderGallery();
-    };
-  }
-
-  /* ENREGISTRER SUR IPHONE (PARTAGE NATIF IOS OU ZIP SI GROS LOT) */
-  async function saveItemsToPhone(items) {
-    if (!items.length) return;
-    if (items.length <= 15 && navigator.canShare) {
-      const files = items.map(m => new File([m.blob], m.name || `media_${m.id}.jpg`, { type: m.mimeType || "image/jpeg" }));
-      if (navigator.canShare({ files })) {
-        try {
-          await navigator.share({ files });
-          return;
-        } catch (err) {
-          if (err.name === "AbortError") return;
-        }
-      }
-    }
-    const zip = new JSZip();
-    items.forEach((m, idx) => zip.file(`${idx + 1}_${m.name || "fichier"}`, m.blob));
-    showProgress("Création du ZIP...", 1, 1);
-    const content = await zip.generateAsync({ type: "blob" });
-    hideProgress();
-    triggerDownload(content, `Selection_${items.length}_fichiers.zip`);
-  }
-
-  function triggerDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  }
-
-  /* BOUTONS BARRE DE SÉLECTION */
-  document.getElementById("sel-all").onclick = () => {
-    currentMediaList.forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-none").onclick = () => {
-    selectedIds.clear();
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-photos").onclick = () => {
-    selectedIds.clear();
-    currentMediaList.filter(m => m.type === "image").forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-  document.getElementById("sel-videos").onclick = () => {
-    selectedIds.clear();
-    currentMediaList.filter(m => m.type === "video").forEach(m => selectedIds.add(m.id));
-    renderGallery();
-    updateGalleryNavbar();
-  };
-
-  document.getElementById("act-save-phone").onclick = () => {
-    const items = currentMediaList.filter(m => selectedIds.has(m.id));
-    saveItemsToPhone(items);
-  };
-  document.getElementById("act-move").onclick = () => {
-    if (selectedIds.size) openTransferModal(Array.from(selectedIds), "move");
-  };
-  document.getElementById("act-copy").onclick = () => {
-    if (selectedIds.size) openTransferModal(Array.from(selectedIds), "copy");
-  };
-  document.getElementById("act-delete").onclick = () => {
-    if (selectedIds.size) confirmDeleteMedia(Array.from(selectedIds));
-  };
-
-  /* FILTRES PHOTOS / VIDÉOS / TOUT */
-  document.querySelectorAll(".filter-tab").forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
-      currentFilter = tab.dataset.filter;
-      renderGallery();
-    };
-  });
-
-  /* =========================================================
-     12. RÉGLAGES : CHANGER MOT DE PASSE & IMPORT/EXPORT ZIP PAR TRANCHES
-  ========================================================= */
-  document.getElementById("dock-folders").onclick = goHome;
-  document.getElementById("dock-settings").onclick = () => {
-    openModal(`
-      <div class="sheet-title">Réglages</div>
-      <button class="sheet-btn" id="set-change-pin">Changer le code secret</button>
-      <button class="sheet-btn" id="set-export-zip">Exporter tout en ZIP (par dossiers)</button>
-      <button class="sheet-btn" id="set-import-zip">Importer un fichier ZIP (avec dossiers)</button>
-      <button class="sheet-btn" onclick="closeModal()">Fermer</button>
-    `);
-
-    document.getElementById("set-change-pin").onclick = () => {
-      closeModal();
-      pinChangeStep = 1;
-      currentPinInput = "";
-      updatePinDots();
-      document.getElementById("lock-title").textContent = "Code actuel";
-      document.getElementById("lock-subtitle").textContent = "Saisissez votre code actuel";
-      document.getElementById("lock-screen").classList.remove("hidden");
-    };
-
-    document.getElementById("set-export-zip").onclick = () => {
-      closeModal();
-      exportAllToChunkedZip();
-    };
-
-    document.getElementById("set-import-zip").onclick = () => {
-      closeModal();
-      document.getElementById("zip-importer").click();
-    };
-  };
-
-  async function exportAllToChunkedZip() {
-    const folders = await dbGetAll("folders");
-    const allMedia = await dbGetAll("media");
-    if (allMedia.length === 0) return alert("Aucune donnée à exporter.");
-
-    const folderMap = Object.fromEntries(folders.map(f => [f.id, f.name]));
-    const MAX_CHUNK_BYTES = 1.2 * 1024 * 1024 * 1024;
-    let zip = new JSZip();
-    let currentChunkBytes = 0;
-    let partNumber = 1;
-
-    for (let i = 0; i < allMedia.length; i++) {
-      const m = allMedia[i];
-      showProgress(`Préparation ZIP (Partie ${partNumber})...`, i + 1, allMedia.length);
-
-      if (currentChunkBytes > 0 && currentChunkBytes + m.blob.size > MAX_CHUNK_BYTES) {
-        const blobPart = await zip.generateAsync({ type: "blob" });
-        triggerDownload(blobPart, `Vault_Export_Partie_${partNumber}.zip`);
-        partNumber++;
-        zip = new JSZip();
-        currentChunkBytes = 0;
-      }
-
-      const folderName = (folderMap[m.folderId] || "Sans_Dossier").replace(/[\/\\:*?"<>|]/g, "_");
-      zip.folder(folderName).file(`${i + 1}_${m.name || "media"}`, m.blob);
-      currentChunkBytes += m.blob.size;
-    }
-
-    if (currentChunkBytes > 0) {
-      const finalBlob = await zip.generateAsync({ type: "blob" });
-      const filename = partNumber === 1 ? "Vault_Export_Complet.zip" : `Vault_Export_Partie_${partNumber}.zip`;
-      triggerDownload(finalBlob, filename);
-    }
-    hideProgress();
-  }
-
-  document.getElementById("zip-importer").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-
-    showProgress("Lecture de l'archive ZIP...", 0, 1);
-    const zip = await JSZip.loadAsync(file);
-    const existingFolders = await dbGetAll("folders");
-    const folderByName = Object.fromEntries(existingFolders.map(f => [f.name.toLowerCase(), f]));
-
-    const entries = [];
-    zip.forEach((relativePath, zipEntry) => {
-      if (!zipEntry.dir && !relativePath.startsWith("__MACOSX") && !relativePath.split("/").pop().startsWith(".")) {
-        entries.push({ relativePath, zipEntry });
-      }
-    });
-
-    for (let i = 0; i < entries.length; i++) {
-      showProgress("Extraction et classement...", i + 1, entries.length);
-      const { relativePath, zipEntry } = entries[i];
-      const parts = relativePath.split("/").filter(Boolean);
-      const fileName = parts.pop();
-      const folderName = parts.length > 0 ? parts[parts.length - 1] : "Import ZIP";
-
-      const ext = fileName.split(".").pop().toLowerCase();
-      const isVideo = ["mp4", "mov", "m4v", "webm", "avi"].includes(ext);
-      const isImage = ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext);
-      if (!isVideo && !isImage) continue;
-
-      let folder = folderByName[folderName.toLowerCase()];
-      if (!folder) {
-        folder = { id: crypto.randomUUID(), name: folderName, coverMediaId: null, createdAt: Date.now() };
-        await dbPut("folders", folder);
-        folderByName[folderName.toLowerCase()] = folder;
-      }
-
-      const rawBlob = await zipEntry.async("blob");
-      const mimeType = isVideo ? `video/${ext === "mov" ? "quicktime" : "mp4"}` : `image/${ext === "jpg" ? "jpeg" : ext}`;
-      const typedBlob = new Blob([rawBlob], { type: mimeType });
-
-      let thumb = null, duration = 0;
-      if (isImage) {
-        thumb = await generateImageThumb(typedBlob);
-      } else {
-        const res = await generateVideoThumb(typedBlob);
-        thumb = res.thumb;
-        duration = res.duration;
-      }
-
-      await dbPut("media", {
-        id: crypto.randomUUID(),
-        folderId: folder.id,
-        name: fileName,
-        type: isVideo ? "video" : "image",
-        mimeType,
-        blob: typedBlob,
-        thumb,
-        duration,
-        createdAt: Date.now() + i
-      });
-    }
-
-    hideProgress();
-    goHome();
-  });
-
-  /* =========================================================
-     13. INITIALISATION
-  ========================================================= */
-  (async () => {
-    await openDB();
-    await goHome();
-  })();
-})();
-</script>
-</body>
-</html>
+    return new Promise((resolve) =>
