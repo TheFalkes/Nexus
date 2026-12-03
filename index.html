@@ -912,7 +912,7 @@
   /* =========================================================
      1. SÉCURITÉ & CODE PIN (SHA-256)
   ========================================================= */
-  const DEFAULT_HASH = "3196d11f16888949e6a8f10306338654566151088c5360a0d2f0e9b977230d2b";
+  const DEFAULT_HASH = "5b697282df7a44230864437a0821d72986f8406b769c9a1797bad56e269ffb7a";
   let currentPinInput = "";
   let pinChangeStep = 0; // 0 = unlock, 1 = verify old, 2 = new, 3 = confirm new
   let tempNewPin = "";
@@ -946,7 +946,6 @@
 
   async function handlePinComplete() {
     const hash = await sha256(currentPinInput);
-    const dotsEl = document.getElementById("pin-dots");
 
     if (pinChangeStep === 0) {
       if (hash === getStoredHash()) {
@@ -1458,7 +1457,6 @@
         createdAt: Date.now() + i
       });
 
-      // Rafraîchit l'affichage tous les 10 fichiers pour voir les photos apparaître en direct
       if ((i + 1) % 10 === 0 || i === total - 1) {
         await renderGallery();
       }
@@ -1658,7 +1656,6 @@
     const viewer = document.getElementById("slideshow-viewer");
     viewer.style.display = "flex";
     const bars = document.getElementById("story-bars");
-    // Limite visuelle à 40 segments max pour éviter de surcharger l'écran s'il y a 1000 photos
     const visibleSegments = Math.min(slideshowQueue.length, 40);
     bars.innerHTML = Array.from({ length: visibleSegments }, () => `<div class="story-bar-bg"><div class="story-bar-fill"></div></div>`).join("");
     playSlideshowItem();
@@ -1911,7 +1908,6 @@
         }
       }
     }
-    // Repli ZIP si beaucoup de fichiers sélectionnés
     const zip = new JSZip();
     items.forEach((m, idx) => zip.file(`${idx + 1}_${m.name || "fichier"}`, m.blob));
     showProgress("Création du ZIP...", 1, 1);
@@ -2013,14 +2009,13 @@
     };
   };
 
-  // Export ZIP découpé par tranches de 1.2 Go max pour éviter tout crash RAM sur iPhone
   async function exportAllToChunkedZip() {
     const folders = await dbGetAll("folders");
     const allMedia = await dbGetAll("media");
     if (allMedia.length === 0) return alert("Aucune donnée à exporter.");
 
     const folderMap = Object.fromEntries(folders.map(f => [f.id, f.name]));
-    const MAX_CHUNK_BYTES = 1.2 * 1024 * 1024 * 1024; // 1.2 Go par archive
+    const MAX_CHUNK_BYTES = 1.2 * 1024 * 1024 * 1024;
     let zip = new JSZip();
     let currentChunkBytes = 0;
     let partNumber = 1;
@@ -2050,7 +2045,6 @@
     hideProgress();
   }
 
-  // Import ZIP récursif : recrée automatiquement les dossiers et importe tous les médias
   document.getElementById("zip-importer").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
