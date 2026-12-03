@@ -793,107 +793,6 @@
     .story-tap-left { left: 0; }
     .story-tap-right { right: 0; }
 
-    /* ================= HTML APPS SECTION ================= */
-    .html-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .html-item {
-      background: var(--bg-secondary);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .html-item-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex: 1;
-      min-width: 0;
-      cursor: pointer;
-    }
-
-    .html-icon-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 11px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .html-item-title {
-      font-size: 15px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .html-item-sub {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    #html-runner-modal {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      background: #000000;
-      z-index: 800;
-      display: none;
-    }
-
-    #html-runner-modal.open {
-      display: block;
-    }
-
-    #html-sandbox-frame {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
-      background: #000000;
-    }
-
-    .html-exit-pill {
-      position: fixed;
-      top: calc(var(--safe-top) + 4px);
-      right: 12px;
-      z-index: 810;
-      background: rgba(20, 20, 22, 0.55);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: rgba(255, 255, 255, 0.85);
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      opacity: 0.65;
-      transition: opacity 0.2s;
-    }
-
-    .html-exit-pill:active {
-      opacity: 1;
-      transform: scale(0.92);
-    }
-
     /* ================= SETTINGS SECTION ================= */
     .settings-group {
       background: var(--bg-secondary);
@@ -1194,7 +1093,7 @@
     </header>
 
     <div class="views-container">
-      <!-- TAB 1: FOLDERS -->
+      <!-- TAB 1: DOSSIERS (COFFRE FORT) -->
       <div class="view-page active" id="view-folders">
         <div class="folders-grid" id="folders-grid"></div>
         <div class="empty-state" id="folders-empty" style="display:none;">
@@ -1202,28 +1101,19 @@
         </div>
       </div>
 
-      <!-- TAB 2: REDDIT OVERLAY -->
+      <!-- TAB 2: REDDIT -->
       <div class="view-page" id="view-reddit">
         <div style="background:var(--bg-secondary);border:1px solid var(--glass-border);border-radius:18px;padding:22px 18px;text-align:center;margin-top:12px;">
           <div style="font-size:22px;font-weight:700;color:#ff4500;margin-bottom:8px;">Reddit</div>
           <p style="font-size:14px;color:var(--text-secondary);line-height:1.45;margin-bottom:18px;">
-            Ouvrez Reddit par-dessus l'application, puis importez ici la photo ou vidéo enregistrée pour choisir le dossier où la sauvegarder.
+            Ouvrez Reddit, puis importez ici la photo ou vidéo enregistrée pour choisir le dossier où la sauvegarder.
           </p>
           <button class="primary-btn" id="btn-open-reddit-overlay" style="background:#ff4500;margin-top:0;">Ouvrir Reddit</button>
           <button class="primary-btn" id="btn-save-reddit-media" style="background:#0a84ff;margin-top:10px;">Enregistrer un média Reddit dans un dossier</button>
         </div>
       </div>
 
-      <!-- TAB 3: APPS HTML -->
-      <div class="view-page" id="view-html">
-        <div class="html-list" id="html-list"></div>
-        <div class="empty-state" id="html-empty" style="display:none;">
-          Aucune application HTML enregistrée.<br>Appuyez sur <b>+</b> en haut à droite pour importer un fichier <code>.html</code>.
-        </div>
-        <input type="file" id="html-file-input" accept=".html,.htm,text/html" multiple style="display:none;" />
-      </div>
-
-      <!-- TAB 4: SETTINGS -->
+      <!-- TAB 3: RÉGLAGES -->
       <div class="view-page" id="view-settings">
         <div class="settings-group-title">Sécurité</div>
         <div class="settings-group">
@@ -1339,13 +1229,6 @@
           <line x1="15" y1="9" x2="15.01" y2="9"></line>
         </svg>
         <span>Reddit</span>
-      </button>
-      <button class="tab-item" data-tab="html">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="16 18 22 12 16 6"></polyline>
-          <polyline points="8 6 2 12 8 18"></polyline>
-        </svg>
-        <span>Apps HTML</span>
       </button>
       <button class="tab-item" data-tab="settings">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1487,17 +1370,6 @@
     </div>
   </div>
 
-  <!-- ================= HTML FULLSCREEN RUNNER ================= -->
-  <div id="html-runner-modal">
-    <button class="html-exit-pill" id="btn-close-html-runner" title="Fermer l'application HTML">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
-    <iframe id="html-sandbox-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
-  </div>
-
   <!-- ================= BOTTOM SHEET MODAL ================= -->
   <div class="modal-backdrop" id="modal-backdrop">
     <div class="sheet-box" id="sheet-box"></div>
@@ -1550,9 +1422,6 @@
           if (!d.objectStoreNames.contains("media")) {
             const mStore = d.createObjectStore("media", { keyPath: "id" });
             mStore.createIndex("folderId", "folderId", { unique: false });
-          }
-          if (!d.objectStoreNames.contains("htmlApps")) {
-            d.createObjectStore("htmlApps", { keyPath: "id" });
           }
         };
         req.onsuccess = (e) => {
@@ -1859,7 +1728,7 @@
     }
 
     /* ==========================================================================
-       5. NAVIGATION & TABS
+       5. NAVIGATION & TABS (DOSSIERS, REDDIT, RÉGLAGES)
        ========================================================================== */
     let activeTab = "folders";
     const tabItems = document.querySelectorAll(".tab-item");
@@ -1899,14 +1768,6 @@
         headerTitle.textContent = "Reddit";
         headerLeft.innerHTML = "";
         headerRight.innerHTML = "";
-      } else if (activeTab === "html") {
-        headerTitle.textContent = "Apps HTML";
-        headerLeft.innerHTML = "";
-        headerRight.innerHTML = `
-          <button class="icon-btn" id="btn-import-html" title="Importer HTML">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          </button>`;
-        document.getElementById("btn-import-html").onclick = () => document.getElementById("html-file-input").click();
       } else if (activeTab === "settings") {
         headerTitle.textContent = "Réglages";
         headerLeft.innerHTML = "";
@@ -3002,110 +2863,7 @@
     };
 
     /* ==========================================================================
-       10. DEDICATED HTML APPS SECTION (UNCHANGED)
-       ========================================================================== */
-    let currentHtmlBlobUrl = null;
-
-    document.getElementById("html-file-input").addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-
-      for (const file of files) {
-        const code = await file.text();
-        await dbPut("htmlApps", {
-          id: uid(),
-          name: file.name.replace(/\.html?$/i, ""),
-          code,
-          size: file.size,
-          createdAt: Date.now()
-        });
-      }
-      e.target.value = "";
-      renderHtmlApps();
-      showToast("Application HTML enregistrée");
-    });
-
-    async function renderHtmlApps() {
-      const apps = await dbGetAll("htmlApps");
-      apps.sort((a, b) => b.createdAt - a.createdAt);
-
-      const list = document.getElementById("html-list");
-      const empty = document.getElementById("html-empty");
-      list.innerHTML = "";
-
-      if (apps.length === 0) {
-        empty.style.display = "block";
-        return;
-      }
-      empty.style.display = "none";
-
-      apps.forEach(app => {
-        const row = document.createElement("div");
-        row.className = "html-item";
-        row.innerHTML = `
-          <div class="html-item-info">
-            <div class="html-icon-box">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="16 18 22 12 16 6"></polyline>
-                <polyline points="8 6 2 12 8 18"></polyline>
-              </svg>
-            </div>
-            <div style="min-width:0;">
-              <div class="html-item-title">${escapeHtml(app.name)}</div>
-              <div class="html-item-sub">${(app.size / 1024).toFixed(1)} Ko • Toucher pour lancer</div>
-            </div>
-          </div>
-          <button class="icon-btn" data-del-html="${app.id}" style="color:var(--danger);">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-          </button>
-        `;
-
-        row.querySelector(".html-item-info").onclick = () => launchHtmlApp(app);
-        row.querySelector("[data-del-html]").onclick = async (e) => {
-          e.stopPropagation();
-          await dbDelete("htmlApps", app.id);
-          renderHtmlApps();
-          showToast("App HTML supprimée");
-        };
-
-        list.appendChild(row);
-      });
-    }
-
-    function launchHtmlApp(app) {
-      if (currentHtmlBlobUrl) URL.revokeObjectURL(currentHtmlBlobUrl);
-
-      let cleanCode = app.code;
-      if (!/name=["']viewport["']/i.test(cleanCode)) {
-        const vpTag = `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">`;
-        cleanCode = cleanCode.includes("<head>")
-          ? cleanCode.replace("<head>", `<head>${vpTag}`)
-          : vpTag + cleanCode;
-      }
-
-      const blob = new Blob([cleanCode], { type: "text/html;charset=utf-8" });
-      currentHtmlBlobUrl = URL.createObjectURL(blob);
-
-      const frame = document.getElementById("html-sandbox-frame");
-      frame.src = currentHtmlBlobUrl;
-      document.getElementById("html-runner-modal").classList.add("open");
-    }
-
-    document.getElementById("btn-close-html-runner").onclick = () => {
-      const frame = document.getElementById("html-sandbox-frame");
-      frame.src = "about:blank";
-      if (currentHtmlBlobUrl) {
-        URL.revokeObjectURL(currentHtmlBlobUrl);
-        currentHtmlBlobUrl = null;
-      }
-      document.getElementById("html-runner-modal").classList.remove("open");
-    };
-
-    /* ==========================================================================
-       11. SETTINGS: PER-FOLDER ZIP EXPORT (NO iOS OOM CRASH) & IMPORT
+       10. SETTINGS: PER-FOLDER ZIP EXPORT (NO iOS OOM CRASH) & IMPORT
        ========================================================================== */
     let isExportingZip = false;
 
@@ -3125,11 +2883,10 @@
     async function updateStorageStats() {
       const folders = await dbGetAll("folders");
       const media = await dbGetAll("media");
-      const htmls = await dbGetAll("htmlApps");
       const totalMediaBytes = media.reduce((sum, m) => sum + (m.blob ? m.blob.size : 0), 0);
 
       document.getElementById("storage-stats").textContent =
-        `${folders.length} dossiers • ${media.length} médias (${formatBytes(totalMediaBytes)}) • ${htmls.length} HTML`;
+        `${folders.length} dossiers • ${media.length} médias (${formatBytes(totalMediaBytes)})`;
 
       let usedBytes = totalMediaBytes;
       let quotaBytes = 0;
@@ -3332,7 +3089,7 @@
     });
 
     /* ==========================================================================
-       12. MODAL SHEET HELPER & INIT
+       11. MODAL SHEET HELPER & INIT
        ========================================================================== */
     const modalBackdrop = document.getElementById("modal-backdrop");
     const sheetBox = document.getElementById("sheet-box");
@@ -3369,7 +3126,6 @@
       await ensurePersistentStorage(false);
       updateMainHeader();
       await renderFolders();
-      await renderHtmlApps();
       await updateStorageStats();
     })();
   </script>
