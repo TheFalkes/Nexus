@@ -116,6 +116,7 @@ img:not([src]){opacity:0}
 .gl .fab,.gl #tdj .cb,.gl #bim{box-shadow:0 0 22px var(--a)}.gl #tabs .a{filter:drop-shadow(0 0 7px var(--a))}.gl .big,.gl .seg .a{box-shadow:0 0 16px color-mix(in srgb,var(--a) 55%,transparent)}
 .gd .v:not(#vw){background:radial-gradient(110% 45% at 50% 0,color-mix(in srgb,var(--a) 24%,transparent),transparent 72%),var(--bg)}
 .gs #tabs,.gs .bar{backdrop-filter:blur(44px) saturate(1.8);-webkit-backdrop-filter:blur(44px) saturate(1.8);background:rgba(20,20,24,.5)}
+.pv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s;pointer-events:none;z-index:1}.pv.on{opacity:1}.vi,.ck,.th b{z-index:2}
 </style></head><body><div id="sp"><b>NEXUS</b></div>
 <section class="v" id="hm"><div class="nv">Dossiers</div><div class="sc"><div id="hg"></div></div></section>
 <section class="v" id="fd"><div class="nv" id="fn"></div>
@@ -125,7 +126,7 @@ img:not([src]){opacity:0}
 <div class="bar" id="fb1"><button class="b" id="bk">‹ Dossiers</button><button class="b" id="bim">+ Ajouter</button><button class="b" id="bmn">•••</button></div>
 <div class="bar" id="fb2" hidden><button class="b" id="sx">Annuler</button><h1 id="sn"></h1><button class="b" id="sa">Tout</button></div></section>
 <section class="v" id="st"><div class="nv">Réglages</div><div class="sc" style="padding-top:16px">
-<button class="row" id="sms">Mon style</button><button class="row" id="sgc">Taille des vignettes</button><button class="row" id="svf">Vidéos en plein écran</button><button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
+<button class="row" id="sms">Mon style</button><button class="row" id="sgc">Taille des vignettes</button><button class="row" id="svf">Vidéos en plein écran</button><button class="row" id="spv">Aperçus vidéo animés</button><button class="row" id="sac2">Couverture automatique chaque jour</button><button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
 <section class="v" id="dj"><div class="nv">Du jour</div><div class="sc"><div id="djw"></div></div></section>
 <section class="v" id="ms"><div class="nv">Mon style</div><div class="sc" style="padding-top:12px"><button class="row" id="mth">Thème</button><button class="row" id="mac">Couleur d’accent</button><button class="row" id="mrd">Arrondi des coins</button><button class="row" id="min">Intensité de la couleur</button><button class="row" id="mgl">Lueur</button><button class="row" id="mgd">Fond dégradé</button><button class="row" id="mgs">Verre dépoli</button><button class="row" id="mpr">Profils de style</button></div></section>
 <section class="v" id="rt"><div class="nv">Reddit</div><div class="sc"><div class="rc"><h2>Reddit</h2><p>Ouvrez Reddit dans la vue intégrée de l’app.</p><a class="big" id="rop" style="background:#ff4500" href="https://www.reddit.com" target="_blank" rel="noopener">Ouvrir Reddit</a></div><div class="rc"><h2 style="color:var(--a)">Clipsey</h2><p>1. Copiez le lien d’un post Reddit.<br>2. Collez-le ici, puis ouvrez Clipsey et téléchargez le fichier.<br>3. Revenez ici et choisissez le dossier de destination.</p><textarea id="cl" rows="3" placeholder="Un lien par ligne" autocomplete="off" autocapitalize="off"></textarea><small id="qn" style="display:block;color:var(--m);margin:8px 0 2px"></small><button class="big" id="clp" style="background:#2c2c2e">Coller un lien</button><a class="big" id="cop" href="https://clipsey.com/redgifs-downloader" target="_blank" rel="noopener">Copier le lien et ouvrir Clipsey</a><button class="big" id="cim" style="background:#30d158">Importer le fichier téléchargé</button></div></div></section>
@@ -204,15 +205,17 @@ function askText(t,v){return new Promise(ok=>{const l=$('#pl'),k=$('#pk');$('#pt
  l.append(i,b);$('#pc').onclick=()=>d(null);k.classList.add('top','on');setTimeout(()=>i.focus(),60)})}
 const sure=t=>sheet(t,[['Confirmer',1,1]]).then(Boolean),note=t=>sheet(t,[['OK',1]]);
 async function pick(t,ex){const fs=(await folders()).filter(f=>f.id!==ex);const v=await sheet(t,fs.map(f=>[f.n,f.id]).concat([['+ Nouveau dossier','new']]));if(v!=='new')return v;const n=await askText('Nom du dossier');return n&&n.trim()?fid(n.trim(),{}):null}
-const go=id=>{if(id!=='dj')clearInterval(djt);$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));const t={hm:'tdo',sw:'bss',dj:'tdj',rt:'rd',st:'bst',ms:'bst'}[id];$('#tabs').style.display=t?'flex':'none';$$('#tabs button').forEach(b=>b.classList.toggle('a',b.id===t));$('#bnf').style.display=id==='hm'?'flex':'none'};
+const go=id=>{if(id!=='dj')clearInterval(djt);$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));const t={hm:'tdo',sw:'bss',dj:'tdj',rt:'rd',st:'bst',ms:'bst'}[id];$('#tabs').style.display=t?'flex':'none';$$('#tabs button').forEach(b=>b.classList.toggle('a',b.id===t));$('#bnf').style.display=id==='hm'?'flex':'none';setTimeout(pvSync,80)};
 $$('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='hm'?home():go(b.dataset.go));
 const dl=f=>{const a=E('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
 async function share(fs){hold=Date.now()+3e5;try{if(navigator.canShare&&navigator.canShare({files:fs}))await navigator.share({files:fs});else fs.forEach(dl);return true}catch(e){if(e.name==='AbortError')return false;fs.forEach(dl);return true}}
 /* ---- accueil ---- */
-async function home(){go('hm');cur=null;const g=$('#hg');g.innerHTML='<div class="gr">'+greet()+'</div>';const fs=await folders();
+async function home(){go('hm');cur=null;pvReset();const g=$('#hg');g.innerHTML='<div class="gr">'+greet()+'</div>';const fs=await folders();
  if(!fs.length)g.innerHTML='<p class="em">Aucun dossier.<br>Touchez + pour en créer un.</p>';
- for(const f of fs){const ix=t=>t.objectStore('i').index('d');const id=f.cv||await T('i','readonly',t=>ix(t).getKey(f.id));const its=await itemsOf(f.id),n=its.length,sz=its.reduce((a,m)=>a+(m.s||0),0);
-  const c=E('div','fr','<div class="th" style="background:'+(f.col||'#2c2c2e')+'"><img data-id="'+(id||'')+'"><b>'+(f.ic||'📁')+'</b></div><div class="ft"><span></span><small>'+n+' élément'+(n>1?'s':'')+(sz?' · '+fmt(sz):'')+'</small></div><i>›</i>');c.querySelector('span').textContent=f.n;g.append(c);io.observe(c.querySelector('img'));c.onclick=()=>openF(f)}}
+ for(const f of fs){const ix=t=>t.objectStore('i').index('d');const its=await itemsOf(f.id),n=its.length,sz=its.reduce((a,m)=>a+(m.s||0),0);
+  if(its.length&&localStorage.ac!=='0'&&!f.pin&&(f.cd!==day()||!its.some(m=>m.id===f.cv))){f.cv=its[Math.random()*its.length|0].id;f.cd=day();await putF(f)}
+  const id=(its.some(m=>m.id===f.cv)?f.cv:its[0]&&its[0].id)||'';
+  const c=E('div','fr','<div class="th" style="background:'+(f.col||'#2c2c2e')+'"><img data-id="'+(id||'')+'"><b>'+(f.ic||'📁')+'</b></div><div class="ft"><span></span><small>'+n+' élément'+(n>1?'s':'')+(sz?' · '+fmt(sz):'')+'</small></div><i>›</i>');c.querySelector('span').textContent=f.n;g.append(c);io.observe(c.querySelector('img'));if(id){const mm=await metaOf(id);if(mm&&mm.t==='v'){const th=c.querySelector('.th');th.dataset.id=id;pvo.observe(th)}}c.onclick=()=>openF(f)}}
 $('#bnf').onclick=async()=>{const n=await askText('Nom du dossier');if(n&&n.trim()){await fid(n.trim(),{});home()}};
 $('#bst').onclick=async()=>{go('st');try{const e=await navigator.storage.estimate();$('#sto').textContent='Espace utilisé : '+(e.usage/1e9).toFixed(2)+' Go sur '+(e.quota/1e9).toFixed(0)+' Go disponibles'}catch(x){}};
 $('#rd').onclick=()=>go('rt');$('#tdo').onclick=home;
@@ -231,8 +234,8 @@ $('#sgc').onclick=async()=>{const c=await sheet('Taille des vignettes',[['Petite
 $('#svf').onclick=async()=>{const c=await sheet('Vidéos en plein écran natif',[['Activé','1'],['Désactivé','0']]);if(c)localStorage.vf=c};
 /* ---- dossier ---- */
 async function openF(f){cur=f;sel.clear();selMode=false;filt='all';all=await itemsOf(f.id);draw();go('fd');$('.sc',$('#fd'))&&($('#fd .sc').scrollTop=0)}
-function mk(m){const c=E('div','c','<img data-id="'+m.id+'" alt="">'+(m.t==='v'?'<i class="vi">▶'+(m.du?' '+fd(m.du):'')+'</i>':'')+'<b class="ck"></b>');c.dataset.id=m.id;if(sel.has(m.id))c.classList.add('s');$('#fg').append(c);io.observe(c.firstChild)}
-function draw(){list=all.filter(m=>filt==='all'||m.t===filt);$('#fg').innerHTML='';list.forEach(mk);bar();setTimeout(()=>fsc.dispatchEvent(new Event('scroll')),60)}
+function mk(m){const c=E('div','c','<img data-id="'+m.id+'" alt="">'+(m.t==='v'?'<i class="vi">▶'+(m.du?' '+fd(m.du):'')+'</i>':'')+'<b class="ck"></b>');c.dataset.id=m.id;if(sel.has(m.id))c.classList.add('s');$('#fg').append(c);io.observe(c.firstChild);if(m.t==='v')pvo.observe(c)}
+function draw(){list=all.filter(m=>filt==='all'||m.t===filt);pvReset();$('#fg').innerHTML='';list.forEach(mk);bar();setTimeout(()=>fsc.dispatchEvent(new Event('scroll')),60)}
 function added(m){all.push(m);if(filt==='all'||filt===m.t){list.push(m);mk(m)}}
 function bar(){$('#fb1').hidden=selMode;$('#fb2').hidden=!selMode;$('#tb').classList.toggle('on',selMode);$('#fg').classList.toggle('sm',selMode);const sn=sel.size+' sélectionné'+(sel.size>1?'s':'');$('#fn').textContent=selMode?sn:cur.n;$('#sa').textContent=list.length&&sel.size===list.length?'Aucun':'Tout';$$('#sg button').forEach(b=>b.classList.toggle('a',b.dataset.f===filt))}
 const paint=()=>{$$('#fg .c').forEach(c=>c.classList.toggle('s',sel.has(c.dataset.id)));bar()};
@@ -253,9 +256,10 @@ fdv.addEventListener('touchend',e=>{if(!ex)return;const t=e.changedTouches[0];if
 $('#bim').onclick=()=>{tgt=null;hold=Date.now()+3e5;$('#fi').click()};
 $('#sim').onclick=()=>{tgt=null;hold=Date.now()+3e5;$('#fi').click()};
 $('#fi').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
-$('#bmn').onclick=async()=>{const a=await sheet(cur.n,[['Sélectionner',1],['Renommer',2],['Couleur et icône',4],['Supprimer le dossier',3,1]]);
+$('#bmn').onclick=async()=>{const a=await sheet(cur.n,[['Sélectionner',1],['Renommer',2],['Couleur et icône',4],[cur.pin?'Réactiver la couverture automatique':'Figer la couverture',5],['Supprimer le dossier',3,1]]);
  if(a===1){selMode=true;paint()}
  else if(a===2){const n=await askText('Nouveau nom',cur.n);if(n&&n.trim()){cur.n=n.trim();await putF(cur);bar()}}
+ else if(a===5){cur.pin=!cur.pin;await putF(cur)}
  else if(a===4){const c=await sheet('Couleur du dossier',COLS);if(c)cur.col=c;const i=await sheet('Icône du dossier',ICS.map(x=>[x,x]));if(i)cur.ic=i;await putF(cur)}
  else if(a===3&&await sure('Supprimer le dossier et tout son contenu ?')){await delItems(all.map(m=>m.id));await T('f','readwrite',t=>t.objectStore('f').delete(cur.id));home()}};
 /* ---- actions sur la sélection ---- */
@@ -267,7 +271,7 @@ async function act(a,ids){
  if(a==='del'){if(!await sure('Supprimer définitivement '+ids.length+' élément(s) de l’app ?'))return 0;await delItems(ids)}
  else if(a==='mv'||a==='cp'){const d=await pick(a==='mv'?'Déplacer vers':'Copier vers',cur.id);if(!d)return 0;
   if(a==='mv')await moveItems(ids,d);else{P.show('Copie');try{await copyItems(ids,d,n=>P.set(n,ids.length,'Copie'))}finally{P.hide()}}}
- else if(a==='cv'){cur.cv=ids[0];await putF(cur)}
+ else if(a==='cv'){cur.cv=ids[0];cur.pin=true;await putF(cur)}
  else if(a==='sv'){await save(ids);return 1}
  if((a==='mv'||a==='del')){all=all.filter(m=>!S.has(m.id));if(S.has(cur.cv)){cur.cv=null;await putF(cur)}}
  selMode=false;sel.clear();return 1}
@@ -326,11 +330,11 @@ $('#sex').onclick=async()=>{
   if(!await gate('Archive '+(i+1)+' sur '+parts.length+' prête. Enregistrez-la dans Fichiers.'))break;if(!await share([f]))break}};
 /* ---- visionneuse ---- */
 let vi=0,vl=[],vu=null,z={s:1,x:0,y:0};
-function vopen(i,l){vl=l;vi=i;$('#vw').classList.add('on');vshow()}
+function vopen(i,l){vl=l;vi=i;$('#vw').classList.add('on');vshow();pvSync()}
 async function vshow(){const m=vl[vi],st=$('#vs');$('#vw').classList.toggle('vid',m.t==='v');if(m.t==='v')$('#vw').style.background='#000';strip();$('#vc').textContent=(vi+1)+' / '+vl.length;st.innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;z={s:1,x:0,y:0};
  const b=await blobOf(m.id);if(vl[vi]!==m||!b)return;vu=URL.createObjectURL(b);
  let el;if(m.t==='v'){el=E('video');el.src=vu;el.controls=true;el.autoplay=true;el.playsInline=true;if(localStorage.vf!=='0')el.addEventListener('loadedmetadata',()=>{try{el.webkitEnterFullscreen()}catch(e){}},{once:true})}else{el=new Image();el.src=vu;el.draggable=false;el.onload=()=>domc(el)}st.append(el)}
-function vclose(){$$('#vs video').forEach(v=>v.pause());$('#vs').innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;$('#vw').style.background='';$('#vw').classList.remove('on')}
+function vclose(){$$('#vs video').forEach(v=>v.pause());$('#vs').innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;$('#vw').style.background='';$('#vw').classList.remove('on');pvSync()}
 $('#vx').onclick=vclose;
 $('#vm').onclick=async()=>{if(!cur)return;const m=vl[vi],a=await sheet('Options',[['Déplacer vers un dossier','mv'],['Copier vers un dossier','cp'],['Enregistrer dans Photos','sv'],['Définir comme couverture','cv'],['Supprimer','del',1]]);if(!a)return;
  const ok=await act(a,[m.id]);draw();if(ok&&(a==='mv'||a==='del')){vl=vl.filter(x=>x!==m);if(!vl.length)return vclose();vi=Math.min(vi,vl.length-1);vshow()}};
@@ -383,9 +387,9 @@ function askCode(t,nc){return new Promise(ok=>{let v='';const o=$('#pd');$('#pt2
  const end=r=>{pcb=null;o.classList.remove('on');ok(r)};
  $('#pcx').onclick=()=>end(null);
  pcb=k=>{if(k==='x')v=v.slice(0,-1);else if(v.length<4)v+=k;dots();if(v.length===4){const r=v;pcb=null;setTimeout(()=>end(r),120)}}})}
-async function lock(){if(lk)return;lk=true;$$('video').forEach(v=>v.pause());vclose();ssClose();$('#pk').classList.remove('on');$('#gate').classList.remove('on');
+async function lock(){if(lk)return;lk=true;[...live.keys()].forEach(pvStop);$$('video').forEach(v=>v.pause());vclose();ssClose();$('#pk').classList.remove('on');$('#gate').classList.remove('on');
  for(;;){const c=await askCode('Entrez le code',1);if(await sha(c)===(localStorage.ph||DEF))break;const d=$('#dots');d.classList.add('sk');setTimeout(()=>d.classList.remove('sk'),400)}
- lk=false}
+ lk=false;pvSync()}
 $('#slk').onclick=()=>{hold=0;lock()};
 $('#sco').onclick=async()=>{const a=await askCode('Code actuel');if(a===null)return;if(await sha(a)!==(localStorage.ph||DEF))return note('Code incorrect.');
  const n=await askCode('Nouveau code');if(n===null)return;const c=await askCode('Confirmez le nouveau code');if(c===null)return;
@@ -424,6 +428,18 @@ fsb.addEventListener('touchstart',jump,{passive:false});fsb.addEventListener('to
 $$('.sc').forEach(sc=>sc.addEventListener('scroll',()=>{const n=sc.parentNode.querySelector('.nv');if(n)n.classList.toggle('sm',sc.scrollTop>24)},{passive:true}));
 document.addEventListener('pointerdown',e=>{const t=e.target.closest('.b,.row,.big,.fr,#tabs button,.seg button');if(!t)return;const r=t.getBoundingClientRect(),d=Math.max(r.width,r.height)*1.6,s=E('span','rp');s.style.cssText='left:'+(e.clientX-r.left-d/2)+'px;top:'+(e.clientY-r.top-d/2)+'px;width:'+d+'px;height:'+d+'px';t.append(s);setTimeout(()=>s.remove(),500)},{passive:true});
 $('#sp').insertAdjacentHTML('afterbegin',LOGO);setTimeout(()=>$('#sp').classList.add('out'),1300);setTimeout(()=>$('#sp').remove(),1900);
+/* ---- aperçus vidéo animés ---- */
+const MAXV=8,vis=new Set(),live=new Map();
+const pvo=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)vis.add(e.target);else{vis.delete(e.target);pvStop(e.target)}});pvSync()});
+const pvOn=()=>localStorage.pv!=='0'&&!$('#vw').classList.contains('on')&&!lk&&($('#fd').classList.contains('on')||$('#hm').classList.contains('on'));
+function pvSync(){if(!pvOn()){[...live.keys()].forEach(pvStop);return}for(const c of vis){if(live.size>=MAXV)break;if(!live.has(c))pvStart(c)}}
+async function pvStart(c){live.set(c,null);const b=await blobOf(c.dataset.id);if(!live.has(c)||!b){live.delete(c);return}
+ const u=URL.createObjectURL(b),v=E('video','pv');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=u;
+ v.ontimeupdate=()=>{if(v.currentTime>8)v.currentTime=0};v.onplaying=()=>v.classList.add('on');live.set(c,{v,u});c.append(v);v.play().catch(()=>{})}
+function pvStop(c){const o=live.get(c);live.delete(c);if(o){o.v.pause();o.v.removeAttribute('src');o.v.load();o.v.remove();URL.revokeObjectURL(o.u)}}
+function pvReset(){[...live.keys()].forEach(pvStop);vis.clear();pvo.disconnect()}
+$('#spv').onclick=async()=>{const c=await sheet('Aperçus vidéo animés',[['Activés','1'],['Désactivés','0']]);if(c)localStorage.pv=c};
+$('#sac2').onclick=async()=>{const c=await sheet('Couverture automatique chaque jour',[['Activée (sauf dossiers figés)','1'],['Désactivée','0']]);if(c)localStorage.ac=c};
 /* ---- démarrage ---- */
 lock();
 idb().then(()=>{try{navigator.storage.persist()}catch(e){}home();backfill()}).catch(()=>note('Stockage indisponible : ouvrez l’app depuis l’écran d’accueil.'));
