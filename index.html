@@ -63,7 +63,7 @@ img:not([src]){opacity:0}
 .rc{margin:20px 16px;padding:22px;background:#141416;border:.5px solid #2c2c2e;border-radius:22px;text-align:center}
 .rc h2{margin:0 0 8px;font-size:34px;color:#ff4500}.rc p{color:var(--m);margin:0 0 18px;font-size:15px}
 .big{display:block;text-align:center;text-decoration:none;line-height:34px;width:100%;min-height:58px;margin-top:12px;border:0;border-radius:14px;background:var(--a);color:#fff;font:inherit;font-weight:600;padding:12px}
-#cl{width:100%;padding:16px;border-radius:14px;border:1px solid #3a3a3c;background:#000;color:#fff;font:inherit;-webkit-user-select:text;user-select:text}
+#cl{resize:none;width:100%;padding:16px;border-radius:14px;border:1px solid #3a3a3c;background:#000;color:#fff;font:inherit;-webkit-user-select:text;user-select:text}
 .lki{width:52px;height:52px;line-height:52px;margin:0 auto 14px;border-radius:14px;background:#ffffff14;font-size:24px}
 #vs{flex:1;display:flex;touch-action:none;overflow:hidden}
 #vs img,#vs video{width:100%;height:100%;object-fit:contain;will-change:transform}
@@ -74,6 +74,7 @@ img:not([src]){opacity:0}
 #sb i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
 #ss{touch-action:none}
 #ss .b{position:absolute;z-index:2;right:16px;bottom:calc(var(--sb) + 16px);min-width:84px;min-height:58px;color:#fff;background:rgba(40,40,42,.8);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:29px}
+@keyframes fu{from{opacity:0;transform:translateY(70px)}}.vm>*{animation:fu .3s ease-out}
 #sst{flex:1;display:flex}#sst img,#sst video{width:100%;height:100%;object-fit:contain}
 .card{background:#1c1c1e;border-radius:24px;padding:22px;width:82%;max-width:330px;text-align:center}
 .pb{height:6px;background:#3a3a3c;border-radius:3px;margin:14px 0 10px;overflow:hidden}.pb i{display:block;height:100%;width:0;background:var(--a);border-radius:3px}
@@ -94,9 +95,9 @@ img:not([src]){opacity:0}
 <section class="v" id="st"><div class="nv">Réglages</div><div class="sc" style="padding-top:16px">
 <button class="row" id="sac">Couleur de l’app</button><button class="row" id="sgc">Taille des vignettes</button><button class="row" id="svf">Vidéos en plein écran</button><button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
 <section class="v" id="rt"><div class="nv">Reddit</div><div class="sc"><div class="rc"><h2>Reddit</h2><p>Ouvrez Reddit dans la vue intégrée de l’app.</p><a class="big" id="rop" style="background:#ff4500" href="https://www.reddit.com" target="_blank" rel="noopener">Ouvrir Reddit</a></div></div></section>
-<section class="v" id="dl"><div class="nv">Télécharger</div><div class="sc"><div class="rc"><h2 style="color:var(--a)">Clipsey</h2><p>1. Copiez le lien d’un post Reddit.<br>2. Collez-le ici, puis ouvrez Clipsey et téléchargez le fichier.<br>3. Revenez ici et choisissez le dossier de destination.</p><input id="cl" placeholder="Lien du post Reddit" autocomplete="off" autocapitalize="off"><button class="big" id="clp" style="background:#2c2c2e">Coller le lien</button><a class="big" id="cop" href="https://clipsey.com/redgifs-downloader" target="_blank" rel="noopener">Copier le lien et ouvrir Clipsey</a><button class="big" id="cim" style="background:#30d158">Importer le fichier téléchargé</button></div></div></section>
+<section class="v" id="dl"><div class="nv">Télécharger</div><div class="sc"><div class="rc"><h2 style="color:var(--a)">Clipsey</h2><p>1. Copiez le lien d’un post Reddit.<br>2. Collez-le ici, puis ouvrez Clipsey et téléchargez le fichier.<br>3. Revenez ici et choisissez le dossier de destination.</p><textarea id="cl" rows="3" placeholder="Un lien par ligne" autocomplete="off" autocapitalize="off"></textarea><small id="qn" style="display:block;color:var(--m);margin:8px 0 2px"></small><button class="big" id="clp" style="background:#2c2c2e">Coller un lien</button><a class="big" id="cop" href="https://clipsey.com/redgifs-downloader" target="_blank" rel="noopener">Copier le lien et ouvrir Clipsey</a><button class="big" id="cim" style="background:#30d158">Importer le fichier téléchargé</button></div></div></section>
 <section class="v" id="sw"><div class="nv">Diaporama</div><div class="sc"><div id="sl"></div>
-<label class="row">Durée par photo<input id="sd" type="number" value="3" min="1" max="60" inputmode="numeric" style="width:60px;margin-left:auto;background:#000;color:#fff;border:1px solid #444;border-radius:8px;padding:6px;font:inherit;-webkit-user-select:text">s</label>
+<div class="seg" id="ssg"><button data-m="h">Barre en haut</button><button data-m="v">Défilement vertical</button></div><label class="row">Durée par photo<input id="sd" type="number" value="3" min="1" max="60" inputmode="numeric" style="width:60px;margin-left:auto;background:#000;color:#fff;border:1px solid #444;border-radius:8px;padding:6px;font:inherit;-webkit-user-select:text">s</label>
 <button class="row" id="sgo" style="color:var(--a);font-weight:600;justify-content:center">Lancer</button></div></section>
 
 <nav id="tabs"><button id="tdo"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dossiers</button><button id="bss"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16"/></svg>Diaporama</button><button id="rd"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/><path d="M8.5 15c2 1.6 5 1.6 7 0"/></svg>Reddit</button><button id="tdl"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Télécharger</button><button id="bst"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Réglages</button></nav><button class="fab" id="bnf">+</button>
@@ -174,8 +175,14 @@ $('#bst').onclick=async()=>{go('st');try{const e=await navigator.storage.estimat
 $('#rd').onclick=()=>go('rt');$('#tdo').onclick=home;
 $('#sac').onclick=async()=>{const c=await sheet('Couleur de l’app',COLS);if(c){localStorage.acc=c;document.documentElement.style.setProperty('--a',c)}};
 $('#rop').onclick=()=>{hold=Date.now()+6e5};$('#tdl').onclick=()=>go('dl');
-$('#clp').onclick=async()=>{try{$('#cl').value=await navigator.clipboard.readText()}catch(e){note('Collez le lien dans le champ (appui long, puis Coller).')}};
-$('#cop').onclick=()=>{hold=Date.now()+6e5;const v=$('#cl').value.trim();if(v)try{navigator.clipboard.writeText(v)}catch(e){}};
+$('#clp').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(t){$('#cl').value=($('#cl').value.trim()+'\n'+t).trim();qi=0;updQ()}}catch(e){note('Collez le lien dans le champ (appui long, puis Coller).')}};
+let qi=0,dlWait=false;
+const links=()=>$('#cl').value.split(/\s+/).filter(x=>/^https?:\/\//i.test(x));
+function updQ(){const q=links();$('#qn').textContent=!q.length?'':qi>=q.length?'Tous les liens ont été ouverts.':'Prochain lien : '+(qi+1)+' / '+q.length}
+$('#cl').addEventListener('input',()=>{qi=0;updQ()});
+$('#cop').onclick=()=>{hold=Date.now()+6e5;dlWait=true;const q=links();if(q.length&&qi<q.length){try{navigator.clipboard.writeText(q[qi])}catch(e){}qi++;updQ()}};
+async function dlBack(){if(!dlWait||lk||document.hidden)return;dlWait=false;const a=await sheet('Téléchargement terminé ?',[['Choisir le fichier et le dossier','go']]);if(a==='go')$('#cim').click()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(dlBack,500)});addEventListener('focus',()=>setTimeout(dlBack,500));
 $('#cim').onclick=async()=>{const d=await pick('Enregistrer dans quel dossier ?',null);if(!d)return;tgt=d;hold=Date.now()+3e5;$('#fi').click()};
 $('#sgc').onclick=async()=>{const c=await sheet('Taille des vignettes',[['Petites (4 par ligne)','4'],['Moyennes (3 par ligne)','3'],['Grandes (2 par ligne)','2']]);if(c){localStorage.gc=c;document.documentElement.style.setProperty('--gc',c)}};
 $('#svf').onclick=async()=>{const c=await sheet('Vidéos en plein écran natif',[['Activé','1'],['Désactivé','0']]);if(c)localStorage.vf=c};
@@ -303,23 +310,26 @@ vs.addEventListener('touchend',e=>{if(!g||e.touches.length)return;
  else if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.2){const n=vi+(dx<0?1:-1);if(n>=0&&n<vl.length){vi=n;vshow()}}},{passive:true});
 /* ---- diaporama ---- */
 let ss=null;
-$('#bss').onclick=async()=>{go('sw');const l=$('#sl');l.innerHTML='';for(const f of await folders()){const n=await T('i','readonly',t=>t.objectStore('i').index('d').count(f.id));if(!n)continue;
+const initSsg=()=>$$('#ssg button').forEach(b=>b.classList.toggle('a',b.dataset.m===(localStorage.sm==='v'?'v':'h')));
+$('#ssg').onclick=e=>{const m=e.target.dataset.m;if(m){localStorage.sm=m;initSsg()}};
+$('#bss').onclick=async()=>{go('sw');initSsg();const l=$('#sl');l.innerHTML='';for(const f of await folders()){const n=await T('i','readonly',t=>t.objectStore('i').index('d').count(f.id));if(!n)continue;
  const r=E('label','row','<input type="checkbox" value="'+f.id+'" style="width:22px;height:22px"><span></span><small style="margin-left:auto;color:var(--m)">'+n+'</small>');r.querySelector('span').textContent=f.n;l.append(r)}};
 $('#sgo').onclick=async()=>{const ids=$$('#sl input:checked').map(i=>i.value);if(!ids.length)return note('Cochez au moins un dossier.');
  const pool=[];for(const d of ids){const a=await itemsOf(d);if(a.length)pool.push(a)}
- ss={pool,sec:Math.max(1,+$('#sd').value||3),h:[],i:-1,k:0,u:null,r:0};$('#ss').classList.add('on');ssGo(1)};
+ ss={pool,sec:Math.max(1,+$('#sd').value||3),h:[],i:-1,k:0,u:null,r:0,mode:localStorage.sm==='v'?'v':'h'};$('#sb').style.display=ss.mode==='v'?'none':'block';$('#sst').classList.toggle('vm',ss.mode==='v');$('#ss').classList.add('on');ssGo(1)};
 async function ssGo(d){const S=ss;if(!S)return;cancelAnimationFrame(S.r);
  if(d>0){if(S.i<S.h.length-1)S.i++;else{let m,n=0;const last=S.h[S.h.length-1];do{const a=S.pool[Math.random()*S.pool.length|0];m=a[Math.random()*a.length|0]}while(m===last&&++n<12);S.h.push(m);if(S.h.length>60){S.h.shift()}S.i=S.h.length-1}}
  else if(S.i>0)S.i--;
  const m=S.h[S.i],k=++S.k,b=await blobOf(m.id);if(!ss||k!==S.k||!b)return;
  if(S.u)URL.revokeObjectURL(S.u);S.u=URL.createObjectURL(b);const st=$('#sst'),bar=$('#sb i');st.innerHTML='';bar.style.width='0';let el;
- if(m.t==='v'){el=E('video');el.src=S.u;el.playsInline=true;el.onended=()=>{if(S.k===k)ssGo(1)};st.append(el);try{await el.play()}catch(e){el.muted=true;el.play().catch(()=>{})}
-  const f=()=>{if(S.k!==k||!ss)return;bar.style.width=(el.duration?el.currentTime/el.duration*100:0)+'%';S.r=requestAnimationFrame(f)};f()}
- else{el=new Image();el.src=S.u;st.append(el);const t0=performance.now(),f=n=>{if(S.k!==k||!ss)return;const p=(n-t0)/(S.sec*1000);bar.style.width=Math.min(100,p*100)+'%';if(p>=1)ssGo(1);else S.r=requestAnimationFrame(f)};S.r=requestAnimationFrame(f)}}
+ if(m.t==='v'){el=E('video');el.src=S.u;el.playsInline=true;if(S.mode==='v')el.loop=true;else el.onended=()=>{if(S.k===k)ssGo(1)};st.append(el);try{await el.play()}catch(e){el.muted=true;el.play().catch(()=>{})}
+  const f=()=>{if(S.k!==k||!ss)return;bar.style.width=(el.duration?el.currentTime/el.duration*100:0)+'%';S.r=requestAnimationFrame(f)};if(S.mode!=='v')f()}
+ else{el=new Image();el.src=S.u;st.append(el);const t0=performance.now(),f=n=>{if(S.k!==k||!ss)return;const p=(n-t0)/(S.sec*1000);bar.style.width=Math.min(100,p*100)+'%';if(p>=1)ssGo(1);else S.r=requestAnimationFrame(f)};if(S.mode!=='v')S.r=requestAnimationFrame(f)}}
 function ssClose(){if(!ss)return;cancelAnimationFrame(ss.r);$$('#sst video').forEach(v=>v.pause());$('#sst').innerHTML='';if(ss.u)URL.revokeObjectURL(ss.u);ss=null;$('#ss').classList.remove('on')}
 let sp=null;const ssv=$('#ss');
 ssv.addEventListener('pointerdown',e=>{sp={x:e.clientX,y:e.clientY}});
 ssv.addEventListener('pointerup',e=>{if(!sp)return;const dx=e.clientX-sp.x,dy=e.clientY-sp.y;sp=null;
+ if(ss&&ss.mode==='v'){if(Math.abs(dy)>90&&Math.abs(dy)>Math.abs(dx))return ssGo(dy<0?1:-1);if(Math.abs(dx)<12&&Math.abs(dy)<12&&!e.target.closest('#sxx')){const v=$('#sst video');if(v)v.paused?v.play():v.pause()}return}
  if(dy>90&&dy>Math.abs(dx))return ssClose();if(Math.abs(dx)<12&&Math.abs(dy)<12&&!e.target.closest('#sxx'))ssGo(e.clientX<innerWidth*.4?-1:1)});
 $('#sxx').onclick=e=>{e.stopPropagation();ssClose()};
 /* ---- code secret ---- */
