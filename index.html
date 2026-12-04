@@ -33,7 +33,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;position:fixed;overscr
 .bar .b:active,#tb .b:active{opacity:.6}
 #bim,#sa{background:var(--a);color:#fff}
 .sc{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(var(--sb) + 100px)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.grid{display:grid;grid-template-columns:repeat(var(--gc,3),1fr);gap:2px}
 .c{position:relative;aspect-ratio:1;background:var(--c);overflow:hidden;content-visibility:auto;contain-intrinsic-size:120px}
 img{-webkit-user-drag:none}
 .c img,.th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
@@ -62,7 +62,8 @@ img:not([src]){opacity:0}
 .row.d{color:#ff453a}
 .rc{margin:20px 16px;padding:22px;background:#141416;border:.5px solid #2c2c2e;border-radius:22px;text-align:center}
 .rc h2{margin:0 0 8px;font-size:34px;color:#ff4500}.rc p{color:var(--m);margin:0 0 18px;font-size:15px}
-.big{display:block;width:100%;min-height:58px;margin-top:12px;border:0;border-radius:14px;background:var(--a);color:#fff;font:inherit;font-weight:600;padding:12px}
+.big{display:block;text-align:center;text-decoration:none;line-height:34px;width:100%;min-height:58px;margin-top:12px;border:0;border-radius:14px;background:var(--a);color:#fff;font:inherit;font-weight:600;padding:12px}
+#cl{width:100%;padding:16px;border-radius:14px;border:1px solid #3a3a3c;background:#000;color:#fff;font:inherit;-webkit-user-select:text;user-select:text}
 .lki{width:52px;height:52px;line-height:52px;margin:0 auto 14px;border-radius:14px;background:#ffffff14;font-size:24px}
 #vs{flex:1;display:flex;touch-action:none;overflow:hidden}
 #vs img,#vs video{width:100%;height:100%;object-fit:contain;will-change:transform}
@@ -91,16 +92,16 @@ img:not([src]){opacity:0}
 <div class="bar" id="fb1"><button class="b" id="bk">‹ Dossiers</button><button class="b" id="bim">+ Ajouter</button><button class="b" id="bmn">•••</button></div>
 <div class="bar" id="fb2" hidden><button class="b" id="sx">Annuler</button><h1 id="sn"></h1><button class="b" id="sa">Tout</button></div></section>
 <section class="v" id="st"><div class="nv">Réglages</div><div class="sc" style="padding-top:16px">
-<button class="row" id="sac">Couleur de l’app</button><button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="srd">Adresse du proxy Reddit</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
-<section class="v" id="rt"><div class="nv">Reddit</div><div class="sc"><div class="rc"><h2>Reddit</h2><p>Ouvrez Reddit, puis importez ici la photo ou vidéo enregistrée depuis Reddit pour choisir le dossier où la sauvegarder.</p><button class="big" id="rop" style="background:#ff4500">Ouvrir Reddit</button><button class="big" id="rsv">Enregistrer un média Reddit dans un dossier</button></div></div></section>
+<button class="row" id="sac">Couleur de l’app</button><button class="row" id="sgc">Taille des vignettes</button><button class="row" id="svf">Vidéos en plein écran</button><button class="row" id="sex">Exporter tout (ZIP)</button><button class="row" id="sim">Importer un ZIP</button><button class="row" id="sco">Changer le code</button><button class="row" id="slk">Verrouiller maintenant</button><p class="em" id="sto" style="margin:20px"></p></div></section>
+<section class="v" id="rt"><div class="nv">Reddit</div><div class="sc"><div class="rc"><h2>Reddit</h2><p>Ouvrez Reddit dans la vue intégrée de l’app.</p><a class="big" id="rop" style="background:#ff4500" href="https://www.reddit.com" target="_blank" rel="noopener">Ouvrir Reddit</a></div></div></section>
+<section class="v" id="dl"><div class="nv">Télécharger</div><div class="sc"><div class="rc"><h2 style="color:var(--a)">Clipsey</h2><p>1. Copiez le lien d’un post Reddit.<br>2. Collez-le ici, puis ouvrez Clipsey et téléchargez le fichier.<br>3. Revenez ici et choisissez le dossier de destination.</p><input id="cl" placeholder="Lien du post Reddit" autocomplete="off" autocapitalize="off"><button class="big" id="clp" style="background:#2c2c2e">Coller le lien</button><a class="big" id="cop" href="https://clipsey.com/redgifs-downloader" target="_blank" rel="noopener">Copier le lien et ouvrir Clipsey</a><button class="big" id="cim" style="background:#30d158">Importer le fichier téléchargé</button></div></div></section>
 <section class="v" id="sw"><div class="nv">Diaporama</div><div class="sc"><div id="sl"></div>
 <label class="row">Durée par photo<input id="sd" type="number" value="3" min="1" max="60" inputmode="numeric" style="width:60px;margin-left:auto;background:#000;color:#fff;border:1px solid #444;border-radius:8px;padding:6px;font:inherit;-webkit-user-select:text">s</label>
 <button class="row" id="sgo" style="color:var(--a);font-weight:600;justify-content:center">Lancer</button></div></section>
 
-<nav id="tabs"><button id="tdo"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dossiers</button><button id="bss"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16"/></svg>Diaporama</button><button id="rd"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/><path d="M8.5 15c2 1.6 5 1.6 7 0"/></svg>Reddit</button><button id="bst"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Réglages</button></nav><button class="fab" id="bnf">+</button>
+<nav id="tabs"><button id="tdo"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dossiers</button><button id="bss"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16"/></svg>Diaporama</button><button id="rd"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/><path d="M8.5 15c2 1.6 5 1.6 7 0"/></svg>Reddit</button><button id="tdl"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Télécharger</button><button id="bst"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Réglages</button></nav><button class="fab" id="bnf">+</button>
 <section class="o" id="vw"><div class="vt"><button class="b" id="vx">✕</button><span id="vc"></span><button class="b" id="vm">•••</button></div><div id="vs"></div></section>
 <section class="o" id="ss"><div id="sb"><i></i></div><button class="b" id="sxx">✕</button><div id="sst"></div></section>
-<section class="o" id="rv"><iframe id="rf" style="flex:1;border:0;width:100%;background:#fff"></iframe><div class="bar"><button class="b" id="rx">Fermer Reddit</button></div></section>
 <section class="o" id="pk"><div class="sh"><h3 id="ptit"></h3><div id="pl"></div><button class="row" id="pc" style="color:var(--a);justify-content:center">Annuler</button></div></section>
 <section class="o" id="gate"><div class="card"><p id="gt"></p><button class="row" id="gb" style="justify-content:center;border-radius:10px;color:var(--a)">Continuer</button><button class="row" id="gx" style="justify-content:center;background:none;color:var(--m)">Annuler</button></div></section>
 <section class="o" id="prog"><div class="card"><div id="pt"></div><div class="pb"><i id="pf"></i></div><small style="color:var(--m)">Gardez l'app ouverte</small></div></section>
@@ -113,6 +114,8 @@ const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=nul
 const DEF='8a8afb2f9ae34722126cb8f474573b1ff6f578d6419b710de64aa805b9c16ee8',SALT='cf1:';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(SALT+s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const COLS=[['🔵 Bleu','#0a84ff'],['🟣 Violet','#bf5af2'],['🟢 Vert','#30d158'],['🟠 Orange','#ff9f0a'],['🔴 Rouge','#ff453a'],['🩷 Rose','#ff375f'],['⚫ Gris','#636366']],ICS=['📁','⭐','❤️','🎬','📷','🔒','🎮','✈️','🎵','🏠'];
+if(localStorage.gc)document.documentElement.style.setProperty('--gc',localStorage.gc);
+const fmt=b=>b>=1e9?(b/1e9).toFixed(1)+' Go':Math.max(1,b/1e6|0)+' Mo';
 if(localStorage.acc)document.documentElement.style.setProperty('--a',localStorage.acc);
 const hs=E('label','','<input type="checkbox" switch>');hs.style.cssText='position:fixed;left:-99px;top:-99px;opacity:0';document.body.append(hs);
 const hap=()=>{try{hs.click()}catch(e){}navigator.vibrate&&navigator.vibrate(12)};
@@ -146,7 +149,7 @@ async function thumb(b,k){
    return await cv(v,v.videoWidth,v.videoHeight)}finally{URL.revokeObjectURL(u);v.removeAttribute('src');v.load()}
  }catch(e){return null}}
 async function ingest(b,name,d,n){const k=kind(name,b.type);if(!k)return 0;const t=mime(name,b.type);if(b.type!==t)b=b.slice(0,b.size,t);
- const m={id:crypto.randomUUID(),d,t:k,n:name,at:Date.now()+(n||0)};await putItem(m,b,await thumb(b,k));return m}
+ const m={id:crypto.randomUUID(),d,t:k,n:name,s:b.size,at:Date.now()+(n||0)};await putItem(m,b,await thumb(b,k));return m}
 const io=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;const i=e.target;io.unobserve(i);if(!i.dataset.id)return;const t=await thOf(i.dataset.id);if(t){i.onload=()=>URL.revokeObjectURL(i.src);i.src=URL.createObjectURL(t)}}),{rootMargin:'500px'});
 /* ---- progression / feuilles ---- */
 const P={show(t){$('#prog').classList.add('on');this.set(0,1,t)},set(n,N,t){$('#pt').textContent=t+' '+n+' / '+N;$('#pf').style.width=(N?n/N*100:0)+'%'},hide(){$('#prog').classList.remove('on')}};
@@ -157,24 +160,25 @@ function askText(t,v){return new Promise(ok=>{const l=$('#pl'),k=$('#pk');$('#pt
  l.append(i,b);$('#pc').onclick=()=>d(null);k.classList.add('top','on');setTimeout(()=>i.focus(),60)})}
 const sure=t=>sheet(t,[['Confirmer',1,1]]).then(Boolean),note=t=>sheet(t,[['OK',1]]);
 async function pick(t,ex){const fs=(await folders()).filter(f=>f.id!==ex);const v=await sheet(t,fs.map(f=>[f.n,f.id]).concat([['+ Nouveau dossier','new']]));if(v!=='new')return v;const n=await askText('Nom du dossier');return n&&n.trim()?fid(n.trim(),{}):null}
-const go=id=>{$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));const t={hm:'tdo',sw:'bss',rt:'rd',st:'bst'}[id];$('#tabs').style.display=t?'flex':'none';$$('#tabs button').forEach(b=>b.classList.toggle('a',b.id===t));$('#bnf').style.display=id==='hm'?'flex':'none'};
+const go=id=>{$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));const t={hm:'tdo',sw:'bss',rt:'rd',dl:'tdl',st:'bst'}[id];$('#tabs').style.display=t?'flex':'none';$$('#tabs button').forEach(b=>b.classList.toggle('a',b.id===t));$('#bnf').style.display=id==='hm'?'flex':'none'};
 $$('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='hm'?home():go(b.dataset.go));
 const dl=f=>{const a=E('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
 async function share(fs){hold=Date.now()+3e5;try{if(navigator.canShare&&navigator.canShare({files:fs}))await navigator.share({files:fs});else fs.forEach(dl);return true}catch(e){if(e.name==='AbortError')return false;fs.forEach(dl);return true}}
 /* ---- accueil ---- */
 async function home(){go('hm');cur=null;const g=$('#hg');g.innerHTML='';const fs=await folders();
  if(!fs.length)g.innerHTML='<p class="em">Aucun dossier.<br>Touchez + pour en créer un.</p>';
- for(const f of fs){const ix=t=>t.objectStore('i').index('d');const id=f.cv||await T('i','readonly',t=>ix(t).getKey(f.id));const n=await T('i','readonly',t=>ix(t).count(f.id));
-  const c=E('div','fr','<div class="th" style="background:'+(f.col||'#2c2c2e')+'"><img data-id="'+(id||'')+'"><b>'+(f.ic||'📁')+'</b></div><div class="ft"><span></span><small>'+n+' élément'+(n>1?'s':'')+'</small></div><i>›</i>');c.querySelector('span').textContent=f.n;g.append(c);io.observe(c.querySelector('img'));c.onclick=()=>openF(f)}}
+ for(const f of fs){const ix=t=>t.objectStore('i').index('d');const id=f.cv||await T('i','readonly',t=>ix(t).getKey(f.id));const its=await itemsOf(f.id),n=its.length,sz=its.reduce((a,m)=>a+(m.s||0),0);
+  const c=E('div','fr','<div class="th" style="background:'+(f.col||'#2c2c2e')+'"><img data-id="'+(id||'')+'"><b>'+(f.ic||'📁')+'</b></div><div class="ft"><span></span><small>'+n+' élément'+(n>1?'s':'')+(sz?' · '+fmt(sz):'')+'</small></div><i>›</i>');c.querySelector('span').textContent=f.n;g.append(c);io.observe(c.querySelector('img'));c.onclick=()=>openF(f)}}
 $('#bnf').onclick=async()=>{const n=await askText('Nom du dossier');if(n&&n.trim()){await fid(n.trim(),{});home()}};
 $('#bst').onclick=async()=>{go('st');try{const e=await navigator.storage.estimate();$('#sto').textContent='Espace utilisé : '+(e.usage/1e9).toFixed(2)+' Go sur '+(e.quota/1e9).toFixed(0)+' Go disponibles'}catch(x){}};
-async function setRd(){const u=await askText('Adresse de votre proxy (https://….workers.dev)',localStorage.rdu||'');if(u===null)return;if(u.trim())localStorage.rdu=u.trim().replace(/\/$/,'')+'/';else delete localStorage.rdu}
-$('#srd').onclick=setRd;$('#rd').onclick=()=>go('rt');$('#tdo').onclick=home;
-$('#rsv').onclick=async()=>{const d=await pick('Enregistrer dans quel dossier ?',null);if(!d)return;tgt=d;hold=Date.now()+3e5;$('#fi').click()};
-$('#sac').onclick=async()=>{const c=await sheet('Couleur de l’app',COLS);if(c){localStorage.acc=c;document.documentElement.style.setProperty('--a',c)}};$('#rx').onclick=()=>$('#rv').classList.remove('on');
-$('#rop').onclick=async()=>{const u=localStorage.rdu,f=$('#rf');
- if(!u){const a=await sheet('Reddit dans l’app',[['Configurer le proxy (recommandé)','c'],['Ouvrir dans le navigateur','w']]);if(a==='c')await setRd();else if(a==='w'){hold=Date.now()+6e5;window.open('https://www.reddit.com/','_blank')}return}
- if(f.dataset.u!==u){f.dataset.u=u;f.src=u}$('#rv').classList.add('on')};
+$('#rd').onclick=()=>go('rt');$('#tdo').onclick=home;
+$('#sac').onclick=async()=>{const c=await sheet('Couleur de l’app',COLS);if(c){localStorage.acc=c;document.documentElement.style.setProperty('--a',c)}};
+$('#rop').onclick=()=>{hold=Date.now()+6e5};$('#tdl').onclick=()=>go('dl');
+$('#clp').onclick=async()=>{try{$('#cl').value=await navigator.clipboard.readText()}catch(e){note('Collez le lien dans le champ (appui long, puis Coller).')}};
+$('#cop').onclick=()=>{hold=Date.now()+6e5;const v=$('#cl').value.trim();if(v)try{navigator.clipboard.writeText(v)}catch(e){}};
+$('#cim').onclick=async()=>{const d=await pick('Enregistrer dans quel dossier ?',null);if(!d)return;tgt=d;hold=Date.now()+3e5;$('#fi').click()};
+$('#sgc').onclick=async()=>{const c=await sheet('Taille des vignettes',[['Petites (4 par ligne)','4'],['Moyennes (3 par ligne)','3'],['Grandes (2 par ligne)','2']]);if(c){localStorage.gc=c;document.documentElement.style.setProperty('--gc',c)}};
+$('#svf').onclick=async()=>{const c=await sheet('Vidéos en plein écran natif',[['Activé','1'],['Désactivé','0']]);if(c)localStorage.vf=c};
 /* ---- dossier ---- */
 async function openF(f){cur=f;sel.clear();selMode=false;filt='all';all=await itemsOf(f.id);draw();go('fd');$('.sc',$('#fd'))&&($('#fd .sc').scrollTop=0)}
 function mk(m){const c=E('div','c','<img data-id="'+m.id+'" alt="">'+(m.t==='v'?'<i class="vi">▶</i>':'')+'<b class="ck"></b>');c.dataset.id=m.id;if(sel.has(m.id))c.classList.add('s');$('#fg').append(c);io.observe(c.firstChild)}
@@ -232,7 +236,7 @@ async function importFiles(fl){if(!fl.length)return;P.show('Import');let wl;try{
   P.set(++n,fl.length,'Import')}
  P.hide();try{wl&&wl.release()}catch(e){}
  if(ko)note(ko+' fichier(s) non importé(s) (format non reconnu ou ZIP > 4 Go).');
- tgt=null;if(cur)bar();else if($('#hm').classList.contains('on'))home()}
+ if(tgt&&!ko)note('Enregistré dans le dossier.');tgt=null;if(cur)bar();else if($('#hm').classList.contains('on'))home()}
 async function importZip(F,fm){
  const rd=async(o,l)=>new DataView(await F.slice(o,o+l).arrayBuffer());
  const tl=Math.min(F.size,66000),tail=await rd(F.size-tl,tl);let e=-1;
@@ -275,7 +279,7 @@ let vi=0,vl=[],vu=null,z={s:1,x:0,y:0};
 function vopen(i,l){vl=l;vi=i;$('#vw').classList.add('on');vshow()}
 async function vshow(){const m=vl[vi],st=$('#vs');$('#vw').classList.toggle('vid',m.t==='v');$('#vc').textContent=(vi+1)+' / '+vl.length;st.innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;z={s:1,x:0,y:0};
  const b=await blobOf(m.id);if(vl[vi]!==m||!b)return;vu=URL.createObjectURL(b);
- let el;if(m.t==='v'){el=E('video');el.src=vu;el.controls=true;el.autoplay=true;el.playsInline=true}else{el=new Image();el.src=vu;el.draggable=false}st.append(el)}
+ let el;if(m.t==='v'){el=E('video');el.src=vu;el.controls=true;el.autoplay=true;el.playsInline=true;if(localStorage.vf!=='0')el.addEventListener('loadedmetadata',()=>{try{el.webkitEnterFullscreen()}catch(e){}},{once:true})}else{el=new Image();el.src=vu;el.draggable=false}st.append(el)}
 function vclose(){$$('#vs video').forEach(v=>v.pause());$('#vs').innerHTML='';if(vu)URL.revokeObjectURL(vu);vu=null;$('#vw').classList.remove('on')}
 $('#vx').onclick=vclose;
 $('#vm').onclick=async()=>{const m=vl[vi],a=await sheet('Options',[['Déplacer vers un dossier','mv'],['Copier vers un dossier','cp'],['Enregistrer dans Photos','sv'],['Définir comme couverture','cv'],['Supprimer','del',1]]);if(!a)return;
@@ -326,7 +330,7 @@ function askCode(t,nc){return new Promise(ok=>{let v='';const o=$('#pd');$('#pt2
  const end=r=>{pcb=null;o.classList.remove('on');ok(r)};
  $('#pcx').onclick=()=>end(null);
  pcb=k=>{if(k==='x')v=v.slice(0,-1);else if(v.length<4)v+=k;dots();if(v.length===4){const r=v;pcb=null;setTimeout(()=>end(r),120)}}})}
-async function lock(){if(lk)return;lk=true;$$('video').forEach(v=>v.pause());vclose();ssClose();$('#pk').classList.remove('on');$('#rv').classList.remove('on');$('#gate').classList.remove('on');
+async function lock(){if(lk)return;lk=true;$$('video').forEach(v=>v.pause());vclose();ssClose();$('#pk').classList.remove('on');$('#gate').classList.remove('on');
  for(;;){const c=await askCode('Entrez le code',1);if(await sha(c)===(localStorage.ph||DEF))break;const d=$('#dots');d.classList.add('sk');setTimeout(()=>d.classList.remove('sk'),400)}
  lk=false}
 $('#slk').onclick=()=>{hold=0;lock()};
@@ -335,7 +339,8 @@ $('#sco').onclick=async()=>{const a=await askCode('Code actuel');if(a===null)ret
  if(c!==n)return note('Les deux codes ne correspondent pas.');localStorage.ph=await sha(n);note('Code modifié.')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&Date.now()>hold)lock()});
 addEventListener('pageshow',e=>{if(e.persisted&&Date.now()>hold)lock()});
+async function backfill(){if(localStorage.bf)return;for(const f of await folders())for(const m of await itemsOf(f.id))if(m.s==null){const b=await blobOf(m.id);if(b){m.s=b.size;await T('i','readwrite',t=>t.objectStore('i').put(m))}}localStorage.bf=1;if($('#hm').classList.contains('on'))home()}
 /* ---- démarrage ---- */
 lock();
-idb().then(()=>{try{navigator.storage.persist()}catch(e){}home()}).catch(()=>note('Stockage indisponible : ouvrez l’app depuis l’écran d’accueil.'));
+idb().then(()=>{try{navigator.storage.persist()}catch(e){}home();backfill()}).catch(()=>note('Stockage indisponible : ouvrez l’app depuis l’écran d’accueil.'));
 </script></body></html>
